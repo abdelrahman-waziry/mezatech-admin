@@ -3,12 +3,13 @@
 namespace App\Filament\Resources\Products\Pages;
 
 use App\Filament\Resources\Products\ProductResource;
-use Filament\Actions\Action;
+use App\Filament\Resources\Products\Pages\Concerns\MapsProductFormData;
 use Filament\Resources\Pages\EditRecord;
-use Filament\Notifications\Notification;
 
 class EditProduct extends EditRecord
 {
+    use MapsProductFormData;
+
     protected static string $resource = ProductResource::class;
 
     protected function getHeaderActions(): array
@@ -23,42 +24,18 @@ class EditProduct extends EditRecord
         $this->record->load(['brand', 'tags']);
         $data['brand_id'] = $this->record->brand_id;
         $data['tags_summary'] = $this->record->tags->pluck('id')->all();
+        $data['features_summary'] = $this->record->notes;
 
         return $data;
     }
 
-    protected function getSaveFormAction(): Action
+    protected function mutateFormDataBeforeSave(array $data): array
     {
-        return parent::getSaveFormAction()
-            ->action('saveForm')
-            ->keyBindings(['mod+s'])
-            ->label('Update Product');
+        return $this->mapProductFormData($data);
     }
 
-    public function saveForm(): void
+    protected function afterSave(): void
     {
-        $this->validate();
-
-        try {
-            $data = $this->form->getState();
-
-            \Illuminate\Support\Facades\Log::info('EditProduct: Form data', [
-                'form_data' => $data
-            ]);
-
-            $this->record->update($data);
-
-            Notification::make()
-                ->success()
-                ->title('Product Updated')
-                ->body('Product has been updated successfully.')
-                ->send();
-        } catch (\Exception $e) {
-            Notification::make()
-                ->danger()
-                ->title('Error Updating Product')
-                ->body($e->getMessage())
-                ->send();
-        }
+        $this->record->tags()->sync($this->tagIds);
     }
 }
