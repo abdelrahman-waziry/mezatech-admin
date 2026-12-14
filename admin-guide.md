@@ -15,6 +15,7 @@ Welcome to the MezaTech dashboard. This guide covers the basic workflows that ad
 
 ## Key Admin Tasks
 - **Products & Variants**: Create/update in Filament under Pricing Management. Select tags from the dropdown to reuse existing tag records. Add feature combinations when editing variants so the external API receives `variantFeatures`.
+- **Excel product import**: In Products, download the Excel template and upload the completed `.xlsx` using **Import Excel**. The workbook contains instructions and existing brand IDs. Use one row per variant, repeat identical product details for the same new SKU, and enter attributes as `Storage=128GB;Color=Black`. A product without variants can use one row with variant fields empty. Imports require create permissions for products, variants, features, and variant features. Existing SKUs or any invalid rows reject the entire import; no records are saved. Files are limited to 10 MB and 2,000 data rows.
 - **Parts**: Open the Parts section, pick a product filter before saving, and use the metadata field for extra pricing information (JSON).
 - **Filters**: Products, variants, and parts tables depend on the product filter in the header. Pick the right product before trying to load associated records.
 - **Widgets/Charts**: The dashboard exposes charts such as “Products by Variant”. Use the dropdown in that widget to change the product and load its variants.

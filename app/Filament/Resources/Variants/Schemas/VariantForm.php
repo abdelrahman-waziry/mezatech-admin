@@ -2,13 +2,13 @@
 
 namespace App\Filament\Resources\Variants\Schemas;
 
+use App\Models\Product;
 use App\Services\ApiTokenService;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
 
 class VariantForm
@@ -24,38 +24,7 @@ class VariantForm
 
                 Select::make('product_id')
                     ->label('Product')
-                    ->options(function () {
-                        // RAW HTTP CALL: Bypasses Service Class issues
-                        return Cache::remember('variant_form_products_list_safe', 60, function() {
-                            try {
-                                $token = app(ApiTokenService::class)->getToken();
-                                $response = Http::withHeaders([
-                                    'Authorization' => 'Bearer ' . $token,
-                                    'Accept' => 'application/json'
-                                ])->timeout(5)->get('https://bestrepairegypt.com/v1/products');
-                                
-                                if (!$response->successful()) return [];
-                                
-                                $data = $response->json();
-                                $products = $data['products'] ?? $data ?? [];
-
-                                if (!is_array($products)) return [];
-
-                                // Strict Integer Mapping [ID => Name]
-                                $options = [];
-                                foreach ($products as $p) {
-                                    if (isset($p['id']) && isset($p['name'])) {
-                                        $options[(int)$p['id']] = $p['name'];
-                                    }
-                                }
-                                return $options;
-
-                            } catch (\Exception $e) {
-                                Log::error('VariantForm API Error: ' . $e->getMessage());
-                                return [];
-                            }
-                        });
-                    })
+                    ->options(fn () => Product::query()->orderBy('name')->pluck('name', 'id')->all())
                     ->required()
                     ->searchable()
                     ->preload()
