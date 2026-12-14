@@ -13,6 +13,9 @@ export function questionnaireStep(state, dispatch, t, translateStep) {
     const currentAnswer = state.answers[step.key];
     const selectedOption = localizedStep.options.find((o) => o.value === currentAnswer?.value);
     const checkboxOptions = selectedOption?.conditional_checkboxes ?? [];
+    const canContinue = Boolean(
+        currentAnswer && (!checkboxOptions.length || currentAnswer.checkboxes.length > 0)
+    );
 
     function selectOption(option) {
         dispatch({ type: 'SET_ANSWER', key: step.key, value: option.value });
@@ -74,7 +77,7 @@ export function questionnaireStep(state, dispatch, t, translateStep) {
             <button class="ti-btn is-ghost" @click=${() => dispatch({ type: 'BACK' })}>← ${t('back')}</button>
             <button
                 class="ti-btn is-primary"
-                ?disabled=${!currentAnswer}
+                ?disabled=${!canContinue}
                 @click=${() => dispatch({ type: 'QUESTIONNAIRE_NEXT' })}
             >
                 ${t('next')}

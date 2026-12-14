@@ -1,6 +1,10 @@
 import { html } from 'lit';
 
 export function deviceSelectStep(state, dispatch, t) {
+    const products = state.products.filter(
+        (product) => String(product.brand?.name ?? 'Other').toLowerCase() !== 'oppo'
+    );
+
     return html`
         <p class="ti-eyebrow"><span>${t('trade-in')}</span></p>
         <h2 class="ti-title">${t('select-device')}</h2>
@@ -16,8 +20,8 @@ export function deviceSelectStep(state, dispatch, t) {
                 @change=${(e) => dispatch({ type: 'SELECT_PRODUCT', productId: e.target.value })}
             >
                 <option value="" disabled selected>${t('choose-model')}</option>
-                ${state.products.map(
-                    (p) => html`<option value=${p.id}>${p.brand_name ? `${p.brand_name} ` : ''}${p.name}</option>`
+                ${products.map(
+                    (p) => html`<option value=${p.id}>${p.brand?.name ? `${p.brand.name} ` : ''}${p.name}</option>`
                 )}
             </select>
         </div>

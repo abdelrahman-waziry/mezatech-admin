@@ -1,10 +1,13 @@
 import { html } from 'lit';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_RE = /^[0-9]{7,15}$/;
+const PHONE_RE = /^(010|011|012|015)\d{8}$/;
 
 export function contactFormValid(customer) {
-    return Boolean(customer.name?.trim()) && EMAIL_RE.test(customer.email ?? '') && PHONE_RE.test(customer.phoneNumber ?? '');
+    const email = customer.email?.trim() ?? '';
+    const phoneNumber = customer.phoneNumber?.trim() ?? '';
+
+    return Boolean(customer.name?.trim()) && EMAIL_RE.test(email) && PHONE_RE.test(phoneNumber);
 }
 
 export function contactStep(state, dispatch, onSubmit, t) {

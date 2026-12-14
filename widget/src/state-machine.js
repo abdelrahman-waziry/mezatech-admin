@@ -88,6 +88,9 @@ export function reducer(state, action) {
             return {
                 ...state,
                 answers: { ...state.answers, [action.key]: { value: action.value, checkboxes: [] } },
+                ...(action.key === 'repair_history' && action.value !== 'local'
+                    ? { repairedPartsBefore: [], needsPartsSelection: false }
+                    : {}),
             };
 
         case 'TOGGLE_CHECKBOX': {
@@ -115,6 +118,14 @@ export function reducer(state, action) {
             const isLastStep = state.questionnaireStepIndex >= steps.length - 1;
             const history = pushHistory(state);
 
+            if (selectedOption?.conditional_checkboxes?.length && answer.checkboxes.length === 0) {
+                return state;
+            }
+
+            if (selectedOption?.skip_to_contact) {
+                return { ...state, history, step: STEPS.CONTACT };
+            }
+
             if (selectedOption?.hard_stop) {
                 return { ...state, history, step: STEPS.NOT_ELIGIBLE };
             }
@@ -138,6 +149,10 @@ export function reducer(state, action) {
         }
 
         case 'PARTS_DONE': {
+            if (state.needsPartsSelection && state.repairedPartsBefore.length === 0) {
+                return state;
+            }
+
             const steps = state.questionnaire?.steps ?? [];
             const resumeIndex = state.questionnaireStepIndex;
             const history = pushHistory(state);

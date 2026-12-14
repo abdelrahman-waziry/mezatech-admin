@@ -1,7 +1,13 @@
 import { html } from 'lit';
 
 export function partsSelectStep(state, dispatch, t) {
-    const parts = state.parts.filter((p) => String(p.product_id) === String(state.selectedProductId) && ![0, 1, 2].includes(Number(p.type)));
+    const parts = state.parts.filter(
+        (p) =>
+            String(p.product_id) === String(state.selectedProductId) &&
+            p.type !== null &&
+            p.type !== undefined &&
+            ![0, 1].includes(Number(p.type))
+    );
 
     function toggleRepairedBefore(partId, checked) {
         const next = checked
@@ -26,7 +32,7 @@ export function partsSelectStep(state, dispatch, t) {
                     <label class="ti-part-checkbox">
                         <input
                             type="checkbox"
-                            .checked=${state.repairedPartsBefore.includes(part.id)}
+                            .checked=${state.repairedPartsBefore.some((id) => String(id) === String(part.id))}
                             @change=${(e) => toggleRepairedBefore(part.id, e.target.checked)}
                         />
                         ${t('replaced-part')}
@@ -37,7 +43,13 @@ export function partsSelectStep(state, dispatch, t) {
 
         <div class="ti-actions">
             <button class="ti-btn is-ghost" @click=${() => dispatch({ type: 'BACK' })}>← ${t('back')}</button>
-            <button class="ti-btn is-primary" @click=${() => dispatch({ type: 'PARTS_DONE' })}>${t('continue')}</button>
+            <button
+                class="ti-btn is-primary"
+                ?disabled=${state.repairedPartsBefore.length === 0}
+                @click=${() => dispatch({ type: 'PARTS_DONE' })}
+            >
+                ${t('continue')}
+            </button>
         </div>
     `;
 }

@@ -15,7 +15,7 @@ return [
                 'required' => true,
                 'options' => [
                     ['label' => 'Yes, it works perfectly', 'value' => 'yes'],
-                    ['label' => "No, it won't turn on", 'value' => 'no', 'hard_stop' => true],
+                    ['label' => "No, it won't turn on", 'value' => 'no', 'skip_to_contact' => true],
                 ],
             ],
             [

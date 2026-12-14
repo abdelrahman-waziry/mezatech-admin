@@ -29,7 +29,9 @@ function valueForPart(part, state) {
     const connectivityDefects = selectedCheckboxes(state, 'connectivity');
     const cosmeticsValue = cosmetics === 'none' || !cosmetics ? 3 : cosmetics === 'light' ? 2 : 1;
 
-    switch (Number(part.type)) {
+    const type = part.type === null || part.type === undefined ? null : Number(part.type);
+
+    switch (type) {
         case 0: return power === 'yes' ? 1 : 0;
         case 1: return repairHistory === 'local' ? 1 : 0;
         case 2: return batteryValues[battery] ?? 98;
@@ -56,18 +58,36 @@ function valueForPart(part, state) {
 export function buildCalculatePayload(state) {
     const partsWithValuesMap = {};
     const repairedPartsBefore = new Set(state.repairedPartsBefore.map(Number));
+    const specialTypes = new Set([0, 1, 2]);
 
     for (const part of state.parts) {
-        const value = repairedPartsBefore.has(Number(part.id)) ? 0 : valueForPart(part, state);
+        const type = part.type === null || part.type === undefined ? null : Number(part.type);
+        if (type === null) {
+            continue;
+        }
+
+        const partId = Number(part.id);
+        const value = repairedPartsBefore.has(partId) ? 0 : valueForPart(part, state);
         partsWithValuesMap[String(part.id)] = value;
+
+        if (type !== null && !specialTypes.has(type) && value === 0) {
+            repairedPartsBefore.add(partId);
+        }
+    }
+
+    if (repairedPartsBefore.size > 0) {
+        const repairedHistoryPart = state.parts.find((part) => Number(part.type) === 1);
+        if (repairedHistoryPart) {
+            partsWithValuesMap[String(repairedHistoryPart.id)] = 1;
+        }
     }
 
     return {
         variantId: Number(state.selectedVariantId),
         customer: {
-            name: state.customer.name,
-            email: state.customer.email,
-            phoneNumber: state.customer.phoneNumber,
+            name: state.customer.name.trim(),
+            email: state.customer.email.trim(),
+            phoneNumber: state.customer.phoneNumber.trim(),
         },
         repairedPartsBefore: [...repairedPartsBefore],
         partsWithValuesMap,
