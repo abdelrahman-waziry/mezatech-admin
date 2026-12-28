@@ -38,20 +38,24 @@ class ProductSpreadsheetService
         'product_name', 'brand_id', 'condition', 'minimum_buying_price', 'waste_price', 'description', 'notes',
     ];
 
+    public function __construct(private readonly ProductPartsSheet $partsSheet) {}
+
     public function downloadTemplate(): StreamedResponse
     {
-        return $this->downloadWorkbook([], 'products-import-template.xlsx');
+        return $this->downloadWorkbook([], [], 'products-import-template.xlsx');
     }
 
     /**
-     * Download the import template pre-filled with the given products, one row per variant.
+     * Download the import template pre-filled with the given products, one row per variant and per part.
      *
      * @param  array<int, int|string>  $productIds
      */
-    public function downloadProducts(array $productIds): StreamedResponse
+    public function downloadProducts(array $productIds, bool $withParts = true): StreamedResponse
     {
+        $this->raiseLimits();
         $rows = [];
-        foreach ($this->loadProducts($productIds)->sortBy('name') as $product) {
+        $products = $this->loadProducts($productIds)->sortBy('name');
+        foreach ($products as $product) {
             $productRow = [
                 'sku' => $product->sku, 'product_name' => $product->name, 'brand_id' => $product->brand_id,
                 'condition' => $product->condition, 'minimum_buying_price' => $product->minimum_buying_price,
@@ -82,13 +86,16 @@ class ProductSpreadsheetService
             }
         }
 
-        return $this->downloadWorkbook($rows, 'products-bulk-edit-'.now()->format('Y-m-d').'.xlsx');
+        return $this->downloadWorkbook($rows, $withParts ? $this->partsSheet->rows($products) : [], 'products-bulk-edit-'.now()->format('Y-m-d').'.xlsx');
     }
 
-    /** @param  array<int, array<string, mixed>>  $rows */
-    private function downloadWorkbook(array $rows, string $filename): StreamedResponse
+    /**
+     * @param  array<int, array<string, mixed>>  $rows
+     * @param  array<int, array<string, mixed>>  $partRows
+     */
+    private function downloadWorkbook(array $rows, array $partRows, string $filename): StreamedResponse
     {
-        return response()->streamDownload(function () use ($rows): void {
+        return response()->streamDownload(function () use ($rows, $partRows): void {
             $spreadsheet = new Spreadsheet;
             $sheet = $spreadsheet->getActiveSheet()->setTitle('Products');
             $headers = [...self::HEADERS, ...self::ID_HEADERS];
@@ -112,6 +119,8 @@ class ProductSpreadsheetService
                 }
             }
 
+            $this->partsSheet->write($spreadsheet, $partRows);
+
             $instructions = $spreadsheet->createSheet()->setTitle('Instructions');
             $lines = [
                 'Enter data on the Products sheet, one row per variant. Do not change the headers.',
@@ -119,15 +128,19 @@ class ProductSpreadsheetService
                 'To add products, leave product_id and variant_id empty. The SKU must be new and unique.',
                 'To edit existing products, select them in the Products list and use "Export for bulk edit". Do not change product_id or variant_id: they identify what is updated.',
                 'To add a variant to an existing product, add a row with the same product_id and product fields and an empty variant_id.',
-                'When editing, an emptied optional cell clears that value (stock becomes 0). Products and variants whose rows are removed from the file are left unchanged; no product or variant is deleted.',
+                'When editing, an emptied optional cell clears that value (stock becomes 0). Products, variants and parts whose rows are removed from the file are left unchanged; none of them is deleted.',
                 'Values in the file replace the current values, so export a fresh file before editing.',
                 'brand_id must be an existing ID from the Brands sheet.',
                 'condition: 0 = Brand New, 1 = Like New, 2 = Good, 3 = Fair.',
                 'Product name, SKU, brand_id, condition, minimum_buying_price and waste_price are required.',
                 'Prices must be non-negative with at most two decimal places. Stock must be a non-negative integer.',
-                'variant_attributes is optional: use Feature=Value pairs separated by semicolons, e.g. Storage=128GB;Color=Black.',
+                'variant_attributes holds the variant features and is optional: use Feature=Value pairs separated by semicolons, e.g. Storage=128GB;Color=Black.',
                 'Do not use = or ; inside feature names or values. Variant names must be unique within a product.',
-                'Maximum 2,000 data rows. The entire file is rejected if any row is invalid.',
+                'Parts sheet: one row per part. The sku must also be on the Products sheet. part_name, part_type and price are required; part_type is an ID from the Part types sheet.',
+                'Trade-in prices are deducted per part, so a product without parts cannot be quoted.',
+                'price1, price2 and price3 are the deductions that battery (2), back frame (4), screen (3) and frame (29-32) parts use by condition. Battery: price1 below 85%, price2 85-89%, price3 90-97%. Back frame: price1 when broken, price2 in any other condition. Screen and other frames: price1 when broken, price2 when visibly worn.',
+                'To add a part leave part_id empty. To edit exported parts do not change part_id.',
+                'Maximum 2,000 rows on the Products sheet and 5,000 on the Parts sheet. The entire file is rejected if any row is invalid.',
             ];
             foreach ($lines as $index => $line) {
                 $instructions->setCellValueExplicit('A'.($index + 1), $line, DataType::TYPE_STRING);
@@ -156,14 +169,20 @@ class ProductSpreadsheetService
     /**
      * Rows with a product_id / variant_id update that record; rows without one create it.
      *
-     * @return array{products: int, variants: int, products_updated: int, variants_updated: int}
+     * @return array{products: int, variants: int, parts: int, products_updated: int, variants_updated: int, parts_updated: int}
      */
-    public function import(string $path, bool $canCreate = true, bool $canUpdate = true): array
-    {
+    public function import(
+        string $path,
+        bool $canCreate = true,
+        bool $canUpdate = true,
+        bool $canCreateParts = true,
+        bool $canUpdateParts = true,
+    ): array {
+        $this->raiseLimits();
         try {
             $reader = IOFactory::createReader('Xlsx');
             $reader->setReadDataOnly(true);
-            $reader->setLoadSheetsOnly('Products');
+            $reader->setLoadSheetsOnly(['Products', ProductPartsSheet::TITLE]);
             $spreadsheet = $reader->load($path);
         } catch (ReaderException $exception) {
             throw ValidationException::withMessages(['file' => 'The file is not a valid Excel workbook with a Products sheet.']);
@@ -262,7 +281,7 @@ class ProductSpreadsheetService
                     $errors[] = "Row {$rowNumber}: product fields do not match the other rows for SKU {$sku}.";
                     continue;
                 }
-                $products[$sku] ??= ['data' => $productData, 'model' => $current, 'variants' => [], 'row' => $rowNumber, 'without_variant' => false];
+                $products[$sku] ??= ['data' => $productData, 'model' => $current, 'variants' => [], 'parts' => [], 'row' => $rowNumber, 'without_variant' => false];
                 if (! filled($row['variant_name'])) {
                     if ($products[$sku]['without_variant']) {
                         $errors[] = "Row {$rowNumber}: duplicate product-only row for SKU {$sku}.";
@@ -284,6 +303,11 @@ class ProductSpreadsheetService
                 }
             }
             array_push($errors, ...$this->skuErrors($products), ...$this->variantErrors($products));
+            // Files downloaded before the Parts sheet existed do not have one.
+            if ($partsSheet = $spreadsheet->getSheetByName(ProductPartsSheet::TITLE)) {
+                $sheetSkus = array_map(fn ($sku) => trim((string) $sku), array_column($rows, 0));
+                array_push($errors, ...$this->partsSheet->read($partsSheet, $products, $sheetSkus, $canCreateParts, $canUpdateParts));
+            }
             $creates = collect($products)->contains(fn ($product) => ! $product['model'] || collect($product['variants'])->contains(fn ($variant) => ! $variant['model']));
             if ($creates && ! $canCreate) {
                 $errors[] = 'You do not have permission to add products or variants.';
@@ -301,6 +325,19 @@ class ProductSpreadsheetService
         }
     }
 
+    /** A full workbook needs more than PHP's default 128 MB and 30 seconds; limits already higher are kept. */
+    private function raiseLimits(): void
+    {
+        $memory = ini_parse_quantity((string) ini_get('memory_limit'));
+        if ($memory > 0 && $memory < 512 * 1024 * 1024) {
+            ini_set('memory_limit', '512M');
+        }
+        $seconds = (int) ini_get('max_execution_time');
+        if ($seconds > 0 && $seconds < 300) {
+            set_time_limit(300);
+        }
+    }
+
     /** @return Collection<int, Product> */
     private function loadProducts(array $ids): Collection
     {
@@ -309,7 +346,7 @@ class ProductSpreadsheetService
         foreach (array_chunk($ids, 500) as $chunk) {
             $products = $products->concat(
                 Product::query()->whereKey($chunk)
-                    ->with(['variants.variantFeatures.feature', 'variants.variantFeatures.featureValue'])
+                    ->with(['parts', 'variants.variantFeatures.feature', 'variants.variantFeatures.featureValue'])
                     ->get()
             );
         }
@@ -378,10 +415,10 @@ class ProductSpreadsheetService
         return $errors;
     }
 
-    /** @return array{products: int, variants: int, products_updated: int, variants_updated: int} */
+    /** @return array{products: int, variants: int, parts: int, products_updated: int, variants_updated: int, parts_updated: int} */
     private function save(array $products): array
     {
-        $counts = ['products' => 0, 'variants' => 0, 'products_updated' => 0, 'variants_updated' => 0];
+        $counts = ['products' => 0, 'variants' => 0, 'parts' => 0, 'products_updated' => 0, 'variants_updated' => 0, 'parts_updated' => 0];
         foreach ($products as $sku => $entry) {
             $data = $entry['data'];
             $product = $entry['model'] ?? new Product;
@@ -413,6 +450,9 @@ class ProductSpreadsheetService
                 } elseif ($variant->wasChanged() || ! $variantData['attributes_unchanged']) {
                     $counts['variants_updated']++;
                 }
+            }
+            foreach ($this->partsSheet->save($product, $entry['parts']) as $key => $count) {
+                $counts[$key] += $count;
             }
         }
 

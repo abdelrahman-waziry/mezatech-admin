@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Products\Pages;
 
 use App\Filament\Resources\Products\ProductResource;
 use App\Models\Feature;
+use App\Models\Part;
 use App\Models\Product;
 use App\Models\Variant;
 use App\Models\VariantFeature;
@@ -47,7 +48,13 @@ class ListProducts extends ListRecords
                     /** @var TemporaryUploadedFile $file */
                     $file = $data['file'];
                     try {
-                        $counts = $service->import($file->getRealPath(), $canCreate, $canUpdate);
+                        $counts = $service->import(
+                            $file->getRealPath(),
+                            $canCreate,
+                            $canUpdate,
+                            Gate::allows('create', Part::class),
+                            Gate::allows('update', new Part),
+                        );
                     } catch (ValidationException $exception) {
                         Notification::make()
                             ->danger()
@@ -61,7 +68,7 @@ class ListProducts extends ListRecords
                     Notification::make()
                         ->success()
                         ->title('Products imported')
-                        ->body("Created {$counts['products']} products and {$counts['variants']} variants. Updated {$counts['products_updated']} products and {$counts['variants_updated']} variants.")
+                        ->body("Created {$counts['products']} products, {$counts['variants']} variants and {$counts['parts']} parts. Updated {$counts['products_updated']} products, {$counts['variants_updated']} variants and {$counts['parts_updated']} parts.")
                         ->send();
                 }),
             CreateAction::make(),

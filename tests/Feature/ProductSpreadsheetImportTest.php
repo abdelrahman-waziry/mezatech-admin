@@ -4,9 +4,12 @@ namespace Tests\Feature;
 
 use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Models\Brand;
+use App\Models\Part;
 use App\Models\Product;
 use App\Models\User;
+use App\Models\Variant;
 use App\Models\VariantFeature;
+use App\Services\PriceCalculationService;
 use App\Services\ProductSpreadsheetService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -53,7 +56,7 @@ class ProductSpreadsheetImportTest extends TestCase
             ['PHONE-2', 'Other phone', 1, 1, 50, 10],
         ]);
 
-        $this->assertSame(['products' => 2, 'variants' => 2, 'products_updated' => 0, 'variants_updated' => 0], app(ProductSpreadsheetService::class)->import($this->workbookPath));
+        $this->assertSame(['products' => 2, 'variants' => 2, 'parts' => 0, 'products_updated' => 0, 'variants_updated' => 0, 'parts_updated' => 0], app(ProductSpreadsheetService::class)->import($this->workbookPath));
         $this->assertDatabaseCount('products', 2);
         $this->assertDatabaseCount('variants', 2);
         $this->assertDatabaseCount('features', 2);
@@ -157,7 +160,7 @@ class ProductSpreadsheetImportTest extends TestCase
 
         $this->exportWorkbook(Product::pluck('id')->all());
 
-        $this->assertSame(['products' => 0, 'variants' => 0, 'products_updated' => 0, 'variants_updated' => 0], $this->import());
+        $this->assertSame(['products' => 0, 'variants' => 0, 'parts' => 0, 'products_updated' => 0, 'variants_updated' => 0, 'parts_updated' => 0], $this->import());
         $this->assertSame($before, $this->snapshot());
     }
 
@@ -181,7 +184,7 @@ class ProductSpreadsheetImportTest extends TestCase
             $sheet->fromArray(['PHONE-RENAMED', 'Phone', 1, 0, 150.5, 25, null, null, 'Red', 210, null, null, null, 4, 'Storage=128GB;Color=Red', $product->id], null, 'A4', true);
         });
 
-        $this->assertSame(['products' => 0, 'variants' => 1, 'products_updated' => 1, 'variants_updated' => 2], $this->import());
+        $this->assertSame(['products' => 0, 'variants' => 1, 'parts' => 0, 'products_updated' => 1, 'variants_updated' => 2, 'parts_updated' => 0], $this->import());
         $this->assertDatabaseCount('products', 2);
         $this->assertDatabaseHas('products', ['id' => $product->id, 'sku' => 'PHONE-RENAMED', 'minimum_buying_price' => 150.5]);
         $this->assertDatabaseHas('products', ['id' => $untouched->id, 'sku' => 'OTHER']);
@@ -289,6 +292,106 @@ class ProductSpreadsheetImportTest extends TestCase
             ->assertTableBulkActionHidden('export_products_for_edit');
     }
 
+    public function test_new_product_is_imported_with_parts_and_can_be_quoted(): void
+    {
+        $this->writeWorkbook([['PHONE', 'Phone', 1, 0, 100, 25, null, null, '128GB', 1000]], fn ($sheet, $parts) => $parts->fromArray([
+            ['PHONE', 'Functional', 0, 0],
+            ['PHONE', 'Battery', 2, 90, 80, 50, 20],
+            ['PHONE', 'Front camera', 13, 60.5],
+        ], null, 'A2', true));
+
+        $counts = $this->import();
+        $this->assertSame([1, 1, 3, 0], [$counts['products'], $counts['variants'], $counts['parts'], $counts['parts_updated']]);
+        $battery = Part::where('type', 2)->sole();
+        $camera = Part::where('type', 13)->sole();
+        $this->assertSame(['price1' => 80, 'price2' => 50, 'price3' => 20], $battery->info);
+
+        $quote = app(PriceCalculationService::class)->calculate(Variant::sole()->id, [$battery->id => 86, $camera->id => 0]);
+        $this->assertSame(889.5, $quote['finalPrice']);
+    }
+
+    public function test_exported_parts_round_trip_and_edit_in_place(): void
+    {
+        $product = $this->createPhone();
+        $battery = $product->parts()->create(['name' => 'Battery', 'type' => 2, 'price' => 90, 'info' => ['price1' => '80.00', 'price2' => 50.5, 'note' => 'keep']]);
+        $untyped = $product->parts()->create(['name' => 'Untyped', 'type' => null, 'price' => 5]);
+        $removed = $product->parts()->create(['name' => 'Camera', 'type' => 12, 'price' => 60]);
+        $before = $this->snapshot();
+        $this->exportWorkbook([$product->id]);
+        $this->assertSame(0, $this->import()['parts_updated']);
+        $this->assertSame($before, $this->snapshot());
+
+        // Exported order: untyped, battery, camera. Renaming the product leaves the old SKU on the Parts sheet.
+        $this->exportWorkbook([$product->id], function ($sheet, $parts): void {
+            $sheet->setCellValue('A2', 'RENAMED')->setCellValue('A3', 'RENAMED');
+            $parts->setCellValue('D3', 95)->setCellValue('E3', 85)->setCellValue('F3', null);
+            $parts->fromArray(['RENAMED', 'Front camera', 13, 70], null, 'A4', true);
+            $parts->setCellValue('H4', null);
+        });
+        $counts = $this->import();
+        $this->assertSame([1, 1], [$counts['parts'], $counts['parts_updated']]);
+        $this->assertSame(['price1' => 85, 'note' => 'keep'], $battery->fresh()->info);
+        $this->assertSame(95.0, $battery->fresh()->price);
+        $this->assertSame(60.0, $removed->fresh()->price);
+        $this->assertNull($untyped->fresh()->type);
+        $this->assertDatabaseHas('parts', ['product_id' => $product->id, 'name' => 'Front camera', 'type' => 13]);
+    }
+
+    public function test_metadata_saved_as_text_by_the_dashboard_is_exported_and_repaired(): void
+    {
+        $product = $this->createPhone();
+        $part = $product->parts()->create(['name' => 'Battery', 'type' => 2, 'price' => 90, 'info' => '{"price1": 80}']);
+        $this->assertIsString($part->fresh()->info);
+
+        $this->exportWorkbook([$product->id], fn ($sheet, $parts) => $this->assertEquals(80, $parts->getCell('E2')->getValue()));
+        $this->import();
+        $this->assertSame(['price1' => 80], $part->fresh()->info);
+    }
+
+    public function test_invalid_parts_reject_the_whole_file(): void
+    {
+        $product = $this->createPhone();
+        $product->parts()->create(['name' => 'Battery', 'type' => 2, 'price' => 90]);
+        $product->parts()->create(['name' => 'Camera', 'type' => 12, 'price' => 60]);
+        $other = Product::create(['sku' => 'OTHER', 'name' => 'Other', 'brand_id' => 1, 'condition' => 0, 'minimum_buying_price' => 1, 'waste_price' => 1]);
+        $foreign = $other->parts()->create(['name' => 'Foreign', 'type' => 3, 'price' => 1]);
+        $before = $this->snapshot();
+
+        $cases = [
+            'Parts row 2: SKU OTHER is not on the Products sheet' => fn ($sheet, $parts) => $parts->setCellValue('A2', 'OTHER'),
+            'does not belong to SKU PHONE' => fn ($sheet, $parts) => $parts->setCellValue('H2', $foreign->id),
+            'is used more than once' => fn ($sheet, $parts) => $parts->setCellValue('H3', $parts->getCell('H2')->getValue()),
+            'already has a part with this name and type' => fn ($sheet, $parts) => $parts->fromArray(['PHONE', 'battery', 2, 90], null, 'A4', true),
+            'Parts row 2: The part type' => fn ($sheet, $parts) => $parts->setCellValue('C2', 35),
+            'Parts row 3: The price field is required' => fn ($sheet, $parts) => $parts->setCellValue('D3', null),
+            'Parts row 2: formulas' => fn ($sheet, $parts) => $parts->setCellValue('D2', '=1+1'),
+            'Parts sheet headers' => fn ($sheet, $parts) => $parts->setCellValue('B1', 'name'),
+        ];
+        foreach ($cases as $message => $edit) {
+            $this->exportWorkbook([$product->id], $edit);
+            $this->assertImportFails($message);
+            $this->assertSame($before, $this->snapshot(), $message);
+        }
+    }
+
+    public function test_parts_permissions_and_files_without_a_parts_sheet(): void
+    {
+        $product = $this->createPhone();
+        $product->parts()->create(['name' => 'Battery', 'type' => 2, 'price' => 90]);
+
+        $this->exportWorkbook([$product->id], fn ($sheet, $parts) => $parts->setCellValue('D2', 95));
+        $this->assertImportFails('permission to edit parts', canUpdateParts: false);
+        $this->exportWorkbook([$product->id], fn ($sheet, $parts) => $parts->setCellValue('B2', 'New')->setCellValue('H2', null));
+        $this->assertImportFails('permission to add parts', canCreateParts: false);
+
+        $this->saveWorkbook(app(ProductSpreadsheetService::class)->downloadProducts([$product->id], false), fn ($sheet, $parts) => $this->assertSame(1, $parts->getHighestDataRow()));
+        $this->import(canCreateParts: false, canUpdateParts: false);
+
+        $this->exportWorkbook([$product->id], fn ($sheet, $parts) => $sheet->getParent()->removeSheetByIndex($sheet->getParent()->getIndex($parts)));
+        $this->import();
+        $this->assertDatabaseCount('parts', 1);
+    }
+
     private function createPhone(): Product
     {
         $this->writeWorkbook([
@@ -300,15 +403,15 @@ class ProductSpreadsheetImportTest extends TestCase
         return Product::where('sku', 'PHONE')->sole();
     }
 
-    private function import(bool $canCreate = true, bool $canUpdate = true): array
+    private function import(bool ...$permissions): array
     {
-        return app(ProductSpreadsheetService::class)->import($this->workbookPath, $canCreate, $canUpdate);
+        return app(ProductSpreadsheetService::class)->import($this->workbookPath, ...$permissions);
     }
 
-    private function assertImportFails(string $message, bool $canCreate = true, bool $canUpdate = true): void
+    private function assertImportFails(string $message, bool ...$permissions): void
     {
         try {
-            $this->import($canCreate, $canUpdate);
+            $this->import(...$permissions);
         } catch (ValidationException $exception) {
             $this->assertStringContainsString($message, implode(' ', $exception->errors()['file']));
 
@@ -321,7 +424,7 @@ class ProductSpreadsheetImportTest extends TestCase
     {
         return json_encode(array_map(
             fn ($table) => DB::table($table)->orderBy('id')->get(),
-            ['products', 'variants', 'features', 'feature_values', 'variant_features']
+            ['products', 'variants', 'features', 'feature_values', 'variant_features', 'parts']
         ));
     }
 
@@ -340,7 +443,7 @@ class ProductSpreadsheetImportTest extends TestCase
     {
         $this->saveWorkbook(app(ProductSpreadsheetService::class)->downloadTemplate(), function ($sheet) use ($rows, $edit): void {
             $sheet->fromArray($rows, null, 'A2', true);
-            $edit && $edit($sheet);
+            $edit && $edit($sheet, $sheet->getParent()->getSheetByName('Parts'));
         });
     }
 
@@ -353,7 +456,7 @@ class ProductSpreadsheetImportTest extends TestCase
             return;
         }
         $spreadsheet = IOFactory::load($this->workbookPath);
-        $edit($spreadsheet->getSheetByName('Products'));
+        $edit($spreadsheet->getSheetByName('Products'), $spreadsheet->getSheetByName('Parts'));
         (new Xlsx($spreadsheet))->save($this->workbookPath);
         $spreadsheet->disconnectWorksheets();
     }

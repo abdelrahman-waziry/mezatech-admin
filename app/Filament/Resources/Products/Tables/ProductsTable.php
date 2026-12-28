@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Products\Tables;
 
 use App\Filament\Resources\Products\Pages\ListProducts;
+use App\Models\Part;
 use App\Models\Product;
 use App\Services\ProductSpreadsheetService;
 use Filament\Actions\Action;
@@ -11,6 +12,7 @@ use Filament\Notifications\Notification;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use App\Filament\Resources\Products\ProductResource;
 
@@ -98,7 +100,7 @@ class ProductsTable
                     ->visible(fn (): bool => ListProducts::canImport('update'))
                     ->action(function (Collection $records, ProductSpreadsheetService $service) {
                         try {
-                            return $service->downloadProducts($records->modelKeys());
+                            return $service->downloadProducts($records->modelKeys(), Gate::allows('update', new Part));
                         } catch (ValidationException $exception) {
                             Notification::make()
                                 ->danger()
