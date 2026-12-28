@@ -31,8 +31,8 @@
         <div class="rounded-2xl border border-primary/30 bg-primary/5 p-6 shadow-soft">
             <div class="flex items-start justify-between gap-4 flex-wrap">
                 <div>
-                    <p class="font-semibold text-gray-900">Your embed code is ready</p>
-                    <p class="mt-1 text-sm text-muted-foreground">Save the client ID now. It will not be shown again after leaving this page.</p>
+                    <p class="font-semibold text-gray-900">Your embed key is ready</p>
+                    <p class="mt-1 text-sm text-muted-foreground">Your previous key, if you had one, no longer works. <a href="#widget-customizer" class="font-semibold text-gray-900 underline">Customise your widget</a> and copy the snippet into your website.</p>
                 </div>
                 <span class="inline-flex items-center rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold text-gray-900">Generated securely</span>
             </div>
@@ -45,17 +45,6 @@
                 <input id="new-embed-key" readonly value="{{ session('newEmbedKey') }}"
                     class="w-full rounded-lg border border-border bg-white px-3 py-2.5 font-mono text-sm text-gray-900 shadow-sm"
                     onclick="this.select()">
-            </div>
-
-            <div class="mt-5">
-                <div class="mb-2 flex items-center justify-between gap-3">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Embed snippet</p>
-                        <p class="mt-1 text-xs text-muted-foreground">Paste this code into your website where the calculator should appear.</p>
-                    </div>
-                    <button type="button" data-copy-target="embed-snippet" class="shrink-0 text-xs font-semibold text-gray-700 hover:text-black transition-colors">Copy snippet</button>
-                </div>
-                <pre id="embed-snippet" tabindex="0" class="overflow-x-auto rounded-xl border border-gray-800 bg-gray-950 p-4 text-xs leading-6 text-gray-100 shadow-elevated"><code>{{ session('embedSnippet') }}</code></pre>
             </div>
         </div>
     @endif
@@ -99,7 +88,9 @@
         @endif
     </div>
 
-    <div class="bg-white rounded-2xl border border-border shadow-soft p-6">
+    @include('vendor.partials.widget-customizer')
+
+    <div id="trade-in-widget" class="scroll-mt-28 bg-white rounded-2xl border border-border shadow-soft p-6">
         <div class="flex items-center justify-between mb-2 flex-wrap gap-3">
             <h2 class="text-lg font-semibold text-gray-900">Trade-in widget</h2>
             @php($embedKeyConfirmation = $vendor->embed_key
@@ -117,48 +108,32 @@
         <p class="text-sm text-muted-foreground">Generate a public key for embedding the trade-in calculator on your website. Rotating it invalidates the previous key.</p>
         <label for="allowed_origins" class="mt-5 block text-sm font-medium text-gray-900">Allowed website origins <span class="font-normal text-muted-foreground">(optional)</span></label>
         <input id="allowed_origins" name="allowed_origins" form="embed-key-form"
+            value="{{ implode(', ', $vendor->allowed_origins ?? []) }}"
             placeholder="store.example.com, www.store.example.com"
             class="mt-1 w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-gray-900">
         <p class="mt-1 text-xs text-muted-foreground">Enter hostnames separated by commas. Leave empty to allow any origin.</p>
 
         <div class="mt-6 border-t border-border pt-5">
-            <h3 class="text-sm font-semibold text-gray-900">Widget appearance and behaviour</h3>
-            <p class="mt-1 text-sm text-muted-foreground">Add any of these attributes to the <code>&lt;trade-in-calculator&gt;</code> tag. All are optional.</p>
+            <h3 class="text-sm font-semibold text-gray-900">More widget options</h3>
+            <p class="mt-1 text-sm text-muted-foreground">For anything the customiser does not cover, add these attributes to the <code>&lt;trade-in-calculator&gt;</code> tag yourself.</p>
             <dl class="mt-4 grid gap-3 text-sm">
-                <div class="grid gap-1 sm:grid-cols-3">
-                    <dt class="font-mono text-xs text-gray-900">theme</dt>
-                    <dd class="text-muted-foreground sm:col-span-2"><code>dark</code>, or <code>auto</code> to follow the visitor's system setting</dd>
-                </div>
-                <div class="grid gap-1 sm:grid-cols-3">
-                    <dt class="font-mono text-xs text-gray-900">primary-color</dt>
-                    <dd class="text-muted-foreground sm:col-span-2">Your brand colour. Button text adjusts to stay readable</dd>
-                </div>
-                <div class="grid gap-1 sm:grid-cols-3">
-                    <dt class="font-mono text-xs text-gray-900">radius, max-width, font-family</dt>
-                    <dd class="text-muted-foreground sm:col-span-2">Corner radius, card width and font. Use <code>font-family="inherit"</code> for your page's font</dd>
-                </div>
                 <div class="grid gap-1 sm:grid-cols-3">
                     <dt class="font-mono text-xs text-gray-900">product-id, variant-id</dt>
                     <dd class="text-muted-foreground sm:col-span-2">Preselects a device, for example on a product page</dd>
                 </div>
                 <div class="grid gap-1 sm:grid-cols-3">
-                    <dt class="font-mono text-xs text-gray-900">exclude-brands</dt>
-                    <dd class="text-muted-foreground sm:col-span-2">Comma-separated brands to hide</dd>
-                </div>
-                <div class="grid gap-1 sm:grid-cols-3">
-                    <dt class="font-mono text-xs text-gray-900">hide-breakdown, hide-progress</dt>
-                    <dd class="text-muted-foreground sm:col-span-2">Hides the price breakdown or the progress bar</dd>
-                </div>
-                <div class="grid gap-1 sm:grid-cols-3">
-                    <dt class="font-mono text-xs text-gray-900">auto-advance</dt>
-                    <dd class="text-muted-foreground sm:col-span-2">Tapping an answer moves to the next question</dd>
-                </div>
-                <div class="grid gap-1 sm:grid-cols-3">
                     <dt class="font-mono text-xs text-gray-900">messages</dt>
                     <dd class="text-muted-foreground sm:col-span-2">JSON that replaces any widget text, for example <code>'{"accept-offer":"Get my voucher"}'</code></dd>
                 </div>
+                <div class="grid gap-1 sm:grid-cols-3">
+                    <dt class="font-mono text-xs text-gray-900">customer</dt>
+                    <dd class="text-muted-foreground sm:col-span-2">JSON that fills in the contact details, for example <code>'{"name":"Sara"}'</code></dd>
+                </div>
+                <div class="grid gap-1 sm:grid-cols-3">
+                    <dt class="font-mono text-xs text-gray-900">phone-pattern</dt>
+                    <dd class="text-muted-foreground sm:col-span-2">Regular expression for phone numbers. Egyptian mobile numbers by default</dd>
+                </div>
             </dl>
-            <p class="mt-4 text-sm text-muted-foreground">To add your logo, place <code>&lt;img slot="header" src="..." alt="..."&gt;</code> inside the tag.</p>
         </div>
 
         <div class="mt-6 border-t border-border pt-5">
@@ -220,7 +195,10 @@
                     button.textContent = 'Copied';
                     setTimeout(() => { button.textContent = originalLabel; }, 1600);
                 } catch {
+                    // clipboard access needs https, so select the text for a manual copy instead
                     target.focus();
+                    if (target.tagName === 'INPUT') target.select();
+                    else getSelection().selectAllChildren(target);
                 }
             });
         });

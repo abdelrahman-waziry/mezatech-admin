@@ -40,17 +40,8 @@ class DashboardController extends Controller
             'allowed_origins' => $origins ?: null,
         ])->save();
 
-        $apiBase = config('app.url').'/api/v1/vendor/public';
-        $snippet = sprintf(
-            "<trade-in-calculator\n    api-base=\"%s\"\n    client-id=\"%s\"\n    language=\"en\"\n></trade-in-calculator>\n\n<script src=\"%s/vendor/trade-in-widget.js\" defer></script>\n<script>\n    const calculator = document.querySelector('trade-in-calculator');\n\n    calculator.addEventListener('onaccepted', (event) => {\n        console.log('Trade-in accepted', event.detail);\n    });\n\n    calculator.addEventListener('onrejected', (event) => {\n        console.log('Trade-in rejected', event.detail);\n    });\n</script>",
-            $apiBase,
-            $key,
-            config('app.url')
-        );
-
         return redirect()->route('vendor.dashboard')->with([
             'newEmbedKey' => $key,
-            'embedSnippet' => $snippet,
         ]);
     }
 }
