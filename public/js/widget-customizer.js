@@ -11,7 +11,7 @@ export const DEFAULTS = {
 };
 
 const FLAGS = ['auto-advance', 'hide-progress', 'hide-breakdown'];
-const COLORS = ['primary-color', 'background-color', 'text-color'];
+const COLORS = ['primary-color'];
 
 const escapeAttribute = (value) =>
     String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

@@ -33,7 +33,7 @@
                         <option value="auto">Match the visitor's device</option>
                     </select>
                 </label>
-                @foreach (['primary-color' => ['Brand colour', '#2563eb'], 'background-color' => ['Background', '#ffffff'], 'text-color' => ['Text', '#111827']] as $name => [$text, $default])
+                @foreach (['primary-color' => ['Brand colour', '#2563eb']] as $name => [$text, $default])
                     <div class="flex items-center justify-between gap-3">
                         <label for="wc-{{ $name }}" class="{{ $label }}">{{ $text }}</label>
                         <span class="flex items-center gap-3">

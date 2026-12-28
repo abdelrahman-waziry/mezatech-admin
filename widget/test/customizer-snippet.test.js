@@ -19,6 +19,10 @@ test('only changed settings become attributes', () => {
     );
 });
 
+test('background and text colours cannot be customised', () => {
+    assert.deepEqual(widgetAttributes(settings({ 'background-color': '#000000', 'text-color': '#ffffff' })), { language: 'en' });
+});
+
 test('clearing the hidden brands shows every brand', () => {
     assert.equal(widgetAttributes(settings({ 'exclude-brands': '' }))['exclude-brands'], '');
 });

@@ -63,6 +63,11 @@ export const widgetStyles = css`
         line-height: 1.5;
     }
 
+    ::slotted([slot='header']) {
+        display: block;
+        margin-bottom: 1.25rem;
+    }
+
     .ti-step {
         animation: ti-fade-in 0.2s ease;
     }
