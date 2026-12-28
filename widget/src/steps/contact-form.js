@@ -1,66 +1,61 @@
-import { html } from 'lit';
+import { html, nothing } from 'lit';
+import { invalidCustomerFields } from '../customer.js';
+import { backButton, errorBanner, heading, primaryButton, stepForm } from './shared.js';
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_RE = /^(010|011|012|015)\d{8}$/;
+const FIELDS = [
+    { field: 'name', id: 'ti-name', label: 'full-name', error: 'error-name', type: 'text', autocomplete: 'name' },
+    { field: 'email', id: 'ti-email', label: 'email', error: 'error-email', type: 'email', autocomplete: 'email' },
+    { field: 'phoneNumber', id: 'ti-phone', label: 'phone-number', error: 'error-phone', type: 'tel', autocomplete: 'tel' },
+];
 
-export function contactFormValid(customer) {
-    const email = customer.email?.trim() ?? '';
-    const phoneNumber = customer.phoneNumber?.trim() ?? '';
-
-    return Boolean(customer.name?.trim()) && EMAIL_RE.test(email) && PHONE_RE.test(phoneNumber);
+export function contactFormValid(customer, phonePattern = null) {
+    return invalidCustomerFields(customer, phonePattern).length === 0;
 }
 
-export function contactStep(state, dispatch, onSubmit, t) {
-    const { customer } = state;
+export function contactStep(ctx) {
+    const { state, dispatch, t, submit, phonePattern } = ctx;
+    const invalid = invalidCustomerFields(state.customer, phonePattern);
+    const busy = state.pending.quote;
 
-    return html`
-        <p class="ti-eyebrow"><span>${t('almost-done')}</span></p>
-        <h2 class="ti-title">${t('details')}</h2>
-        <p class="ti-subtitle">${t('contact-subtitle')}</p>
-        ${state.error ? html`<p class="ti-error">⚠ ${state.error}</p>` : null}
+    return stepForm(
+        submit,
+        html`
+            ${heading(t('almost-done'), t('details'), t('contact-subtitle'))}
+            ${errorBanner(ctx, ['parts', 'quote'])}
+            ${FIELDS.map(({ field, id, label, error, type, autocomplete }) => {
+                const showError = state.touched[field] && invalid.includes(field);
 
-        <div class="ti-field">
-            <label class="ti-label" for="ti-name">${t('full-name')}</label>
-            <input
-                id="ti-name"
-                class="ti-input"
-                type="text"
-                .value=${customer.name}
-                @input=${(e) => dispatch({ type: 'UPDATE_CUSTOMER', customer: { name: e.target.value } })}
-            />
-        </div>
+                return html`
+                    <div class="ti-field">
+                        <label class="ti-label" part="label" for=${id}>${t(label)}</label>
+                        <input
+                            id=${id}
+                            class="ti-input"
+                            part="input"
+                            type=${type}
+                            name=${autocomplete}
+                            autocomplete=${autocomplete}
+                            dir=${field === 'name' ? 'auto' : 'ltr'}
+                            required
+                            ?readonly=${busy}
+                            aria-invalid=${showError ? 'true' : 'false'}
+                            aria-describedby=${showError ? `${id}-error` : nothing}
+                            .value=${state.customer[field] ?? ''}
+                            @input=${(e) => dispatch({ type: 'UPDATE_CUSTOMER', customer: { [field]: e.target.value } })}
+                            @change=${() => dispatch({ type: 'TOUCH', fields: [field] })}
+                        />
+                        ${showError
+                            ? html`<p class="ti-field-error" part="field-error" id="${id}-error">${t(error)}</p>`
+                            : nothing}
+                    </div>
+                `;
+            })}
 
-        <div class="ti-field">
-            <label class="ti-label" for="ti-email">${t('email')}</label>
-            <input
-                id="ti-email"
-                class="ti-input"
-                type="email"
-                .value=${customer.email}
-                @input=${(e) => dispatch({ type: 'UPDATE_CUSTOMER', customer: { email: e.target.value } })}
-            />
-        </div>
+            <slot name="contact-note"></slot>
 
-        <div class="ti-field">
-            <label class="ti-label" for="ti-phone">${t('phone-number')}</label>
-            <input
-                id="ti-phone"
-                class="ti-input"
-                type="tel"
-                .value=${customer.phoneNumber}
-                @input=${(e) => dispatch({ type: 'UPDATE_CUSTOMER', customer: { phoneNumber: e.target.value } })}
-            />
-        </div>
-
-        <div class="ti-actions">
-            <button class="ti-btn is-ghost" ?disabled=${state.loading} @click=${() => dispatch({ type: 'BACK' })}>← ${t('back')}</button>
-            <button
-                class="ti-btn is-primary"
-                ?disabled=${state.loading || !contactFormValid(customer)}
-                @click=${onSubmit}
-            >
-                ${state.loading ? html`<span class="ti-spinner"></span>${t('calculating')}` : t('get-quote')}
-            </button>
-        </div>
-    `;
+            <div class="ti-actions" part="actions">
+                ${backButton(ctx)} ${primaryButton(busy ? t('calculating') : t('get-quote'), { busy })}
+            </div>
+        `
+    );
 }

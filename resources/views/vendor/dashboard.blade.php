@@ -122,6 +122,46 @@
         <p class="mt-1 text-xs text-muted-foreground">Enter hostnames separated by commas. Leave empty to allow any origin.</p>
 
         <div class="mt-6 border-t border-border pt-5">
+            <h3 class="text-sm font-semibold text-gray-900">Widget appearance and behaviour</h3>
+            <p class="mt-1 text-sm text-muted-foreground">Add any of these attributes to the <code>&lt;trade-in-calculator&gt;</code> tag. All are optional.</p>
+            <dl class="mt-4 grid gap-3 text-sm">
+                <div class="grid gap-1 sm:grid-cols-3">
+                    <dt class="font-mono text-xs text-gray-900">theme</dt>
+                    <dd class="text-muted-foreground sm:col-span-2"><code>dark</code>, or <code>auto</code> to follow the visitor's system setting</dd>
+                </div>
+                <div class="grid gap-1 sm:grid-cols-3">
+                    <dt class="font-mono text-xs text-gray-900">primary-color</dt>
+                    <dd class="text-muted-foreground sm:col-span-2">Your brand colour. Button text adjusts to stay readable</dd>
+                </div>
+                <div class="grid gap-1 sm:grid-cols-3">
+                    <dt class="font-mono text-xs text-gray-900">radius, max-width, font-family</dt>
+                    <dd class="text-muted-foreground sm:col-span-2">Corner radius, card width and font. Use <code>font-family="inherit"</code> for your page's font</dd>
+                </div>
+                <div class="grid gap-1 sm:grid-cols-3">
+                    <dt class="font-mono text-xs text-gray-900">product-id, variant-id</dt>
+                    <dd class="text-muted-foreground sm:col-span-2">Preselects a device, for example on a product page</dd>
+                </div>
+                <div class="grid gap-1 sm:grid-cols-3">
+                    <dt class="font-mono text-xs text-gray-900">exclude-brands</dt>
+                    <dd class="text-muted-foreground sm:col-span-2">Comma-separated brands to hide</dd>
+                </div>
+                <div class="grid gap-1 sm:grid-cols-3">
+                    <dt class="font-mono text-xs text-gray-900">hide-breakdown, hide-progress</dt>
+                    <dd class="text-muted-foreground sm:col-span-2">Hides the price breakdown or the progress bar</dd>
+                </div>
+                <div class="grid gap-1 sm:grid-cols-3">
+                    <dt class="font-mono text-xs text-gray-900">auto-advance</dt>
+                    <dd class="text-muted-foreground sm:col-span-2">Tapping an answer moves to the next question</dd>
+                </div>
+                <div class="grid gap-1 sm:grid-cols-3">
+                    <dt class="font-mono text-xs text-gray-900">messages</dt>
+                    <dd class="text-muted-foreground sm:col-span-2">JSON that replaces any widget text, for example <code>'{"accept-offer":"Get my voucher"}'</code></dd>
+                </div>
+            </dl>
+            <p class="mt-4 text-sm text-muted-foreground">To add your logo, place <code>&lt;img slot="header" src="..." alt="..."&gt;</code> inside the tag.</p>
+        </div>
+
+        <div class="mt-6 border-t border-border pt-5">
             <h3 class="text-sm font-semibold text-gray-900">Widget events</h3>
             <p class="mt-1 text-sm text-muted-foreground">Listen for these browser events to connect the calculator to your checkout, CRM, analytics, or confirmation page.</p>
 
@@ -146,7 +186,7 @@
                 </div>
             </div>
 
-            <p class="mt-4 text-xs text-muted-foreground">The event target is the <code class="rounded bg-gray-100 px-1 py-0.5 font-mono text-gray-700">&lt;trade-in-calculator&gt;</code> element. The accepted event includes <code class="rounded bg-gray-100 px-1 py-0.5 font-mono text-gray-700">result</code> and <code class="rounded bg-gray-100 px-1 py-0.5 font-mono text-gray-700">payload</code>; the rejected event includes <code class="rounded bg-gray-100 px-1 py-0.5 font-mono text-gray-700">result</code>.</p>
+            <p class="mt-4 text-xs text-muted-foreground">The event target is the <code class="rounded bg-gray-100 px-1 py-0.5 font-mono text-gray-700">&lt;trade-in-calculator&gt;</code> element. The accepted event includes <code class="rounded bg-gray-100 px-1 py-0.5 font-mono text-gray-700">result</code> and <code class="rounded bg-gray-100 px-1 py-0.5 font-mono text-gray-700">payload</code>; the rejected event includes <code class="rounded bg-gray-100 px-1 py-0.5 font-mono text-gray-700">result</code>. The widget then shows a confirmation. Call <code class="rounded bg-gray-100 px-1 py-0.5 font-mono text-gray-700">event.preventDefault()</code> to keep the offer on screen and show your own.</p>
         </div>
     </div>
 

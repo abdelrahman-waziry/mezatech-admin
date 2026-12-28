@@ -10,11 +10,13 @@ export const STEPS = Object.freeze({
 export function createInitialState() {
     return {
         step: STEPS.DEVICE_SELECT,
-        loading: false,
-        error: null,
+        // which requests are in flight; tracked separately so one finishing never hides another
+        pending: { catalog: false, variants: false, parts: false, quote: false },
+        error: null, // { scope: 'catalog' | 'variants' | 'parts' | 'quote', key: i18n key }
 
         products: [],
         variants: [],
+        search: '',
         selectedProductId: null,
         selectedVariantId: null,
 
@@ -24,16 +26,55 @@ export function createInitialState() {
         needsPartsSelection: false,
 
         parts: [],
+        partsLoaded: false,
         partsWithValuesMap: {},
         repairedPartsBefore: [],
 
         customer: { name: '', email: '', phoneNumber: '' },
+        touched: {}, // customer fields whose validation message may be shown
 
         result: null,
+        decision: null, // 'accepted' | 'rejected'
 
         // stack of { step, questionnaireStepIndex } snapshots for generic Back navigation
         history: [],
     };
+}
+
+/** Parts the customer can mark as replaced (power and repair-history pseudo-parts excluded). */
+export function selectableParts(state) {
+    return state.parts.filter(
+        (p) =>
+            String(p.product_id) === String(state.selectedProductId) &&
+            p.type !== null &&
+            p.type !== undefined &&
+            ![0, 1].includes(Number(p.type))
+    );
+}
+
+/** Completion of the whole flow (device, questions, contact), from 0 to 1. */
+export function flowProgress(state) {
+    const questions = state.questionnaire?.steps?.length ?? 0;
+    const total = questions + 2;
+
+    switch (state.step) {
+        case STEPS.DEVICE_SELECT:
+            return 0;
+        case STEPS.QUESTIONNAIRE:
+            return (1 + state.questionnaireStepIndex) / total;
+        // questionnaireStepIndex already points at the question to resume from
+        case STEPS.PARTS_SELECT:
+            return (0.5 + state.questionnaireStepIndex) / total;
+        case STEPS.CONTACT:
+            return (1 + questions) / total;
+        default:
+            return 1;
+    }
+}
+
+// A response for a product the customer has since moved away from.
+function isStale(state, action) {
+    return action.productId !== undefined && String(action.productId) !== String(state.selectedProductId);
 }
 
 function currentStepDef(state) {
@@ -46,11 +87,20 @@ function pushHistory(state) {
 
 export function reducer(state, action) {
     switch (action.type) {
-        case 'LOADING':
-            return { ...state, loading: action.value, error: null };
+        // Starting a request clears that request's previous error; finishing one leaves errors alone.
+        case 'PENDING':
+            if (isStale(state, action)) return state;
+
+            return {
+                ...state,
+                pending: { ...state.pending, [action.scope]: action.value },
+                error: action.value && state.error?.scope === action.scope ? null : state.error,
+            };
 
         case 'ERROR':
-            return { ...state, loading: false, error: action.message };
+            if (isStale(state, action)) return state;
+
+            return { ...state, error: { scope: action.scope, key: action.key } };
 
         case 'PRODUCTS_LOADED':
             return { ...state, products: action.products };
@@ -59,18 +109,34 @@ export function reducer(state, action) {
             return { ...state, questionnaire: action.questionnaire };
 
         case 'PARTS_LOADED':
-            return { ...state, parts: action.parts };
+            if (isStale(state, action)) return state;
 
+            return { ...state, parts: action.parts, partsLoaded: true };
+
+        case 'SEARCH':
+            return { ...state, search: action.value };
+
+        // productId: null returns to the model list
         case 'SELECT_PRODUCT':
             return {
                 ...state,
                 selectedProductId: action.productId,
                 selectedVariantId: null,
                 variants: [],
+                parts: [],
+                partsLoaded: false,
+                repairedPartsBefore: [],
+                pending: { ...state.pending, variants: false, parts: false },
+                error: null,
             };
 
-        case 'VARIANTS_LOADED':
-            return { ...state, variants: action.variants };
+        case 'VARIANTS_LOADED': {
+            if (isStale(state, action)) return state;
+
+            const only = action.variants.length === 1 ? action.variants[0].id : state.selectedVariantId;
+
+            return { ...state, variants: action.variants, selectedVariantId: only };
+        }
 
         case 'SELECT_VARIANT':
             return { ...state, selectedVariantId: action.variantId };
@@ -149,7 +215,10 @@ export function reducer(state, action) {
         }
 
         case 'PARTS_DONE': {
-            if (state.needsPartsSelection && state.repairedPartsBefore.length === 0) {
+            // A device with nothing to pick must not trap the customer on this step.
+            const nothingToPick = state.partsLoaded && selectableParts(state).length === 0;
+
+            if (state.needsPartsSelection && state.repairedPartsBefore.length === 0 && !nothingToPick) {
                 return state;
             }
 
@@ -192,11 +261,28 @@ export function reducer(state, action) {
         case 'UPDATE_CUSTOMER':
             return { ...state, customer: { ...state.customer, ...action.customer } };
 
-        case 'RESULT_LOADED':
-            return { ...state, step: STEPS.RESULT, result: action.result };
+        case 'TOUCH':
+            return {
+                ...state,
+                touched: { ...state.touched, ...Object.fromEntries(action.fields.map((field) => [field, true])) },
+            };
 
+        case 'RESULT_LOADED':
+            return { ...state, history: pushHistory(state), step: STEPS.RESULT, result: action.result, decision: null };
+
+        case 'DECIDE':
+            return { ...state, decision: action.decision };
+
+        // Keeps what is already downloaded, and the contact details, so starting over is instant.
         case 'RESTART':
-            return createInitialState();
+            return {
+                ...createInitialState(),
+                products: state.products,
+                questionnaire: state.questionnaire,
+                customer: state.customer,
+                pending: { ...createInitialState().pending, catalog: state.pending.catalog },
+                error: state.error?.scope === 'catalog' ? state.error : null,
+            };
 
         default:
             return state;

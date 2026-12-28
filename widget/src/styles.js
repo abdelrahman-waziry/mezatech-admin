@@ -5,14 +5,43 @@ export const widgetStyles = css`
         display: block;
         width: 100%;
         box-sizing: border-box;
-        font-family: 'IBM Plex Sans Arabic', sans-serif;
+        font-family: var(--ti-font, 'IBM Plex Sans Arabic', sans-serif);
         --ti-primary: #2563eb;
         --ti-bg: #ffffff;
         --ti-text: #111827;
+        --ti-danger: #b91c1c;
         --ti-radius: 14px;
-        --ti-muted: #6b7280;
-        --ti-border: rgba(17, 24, 39, 0.1);
-        --ti-surface: color-mix(in srgb, var(--ti-primary) 6%, var(--ti-bg));
+        --ti-padding: 1.5rem;
+        --ti-max-width: 480px;
+        --ti-shadow: 0 8px 24px rgba(17, 24, 39, 0.08);
+        /* derived, so a custom background and text colour stay consistent */
+        --ti-muted: color-mix(in srgb, var(--ti-text) 65%, var(--ti-bg));
+        --ti-border: color-mix(in srgb, var(--ti-text) 14%, var(--ti-bg));
+        --ti-surface: color-mix(in srgb, var(--ti-primary) 8%, var(--ti-bg));
+        /* the brand colour, pulled towards the text colour so it stays legible as text */
+        --_ti-accent-text: color-mix(in srgb, var(--ti-primary) 60%, var(--ti-text));
+    }
+
+    :host([hidden]) {
+        display: none;
+    }
+
+    :host([theme='dark']) {
+        color-scheme: dark;
+        --ti-bg: #111827;
+        --ti-text: #f9fafb;
+        --ti-danger: #fca5a5;
+        --ti-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    @media (prefers-color-scheme: dark) {
+        :host([theme='auto']) {
+            color-scheme: dark;
+            --ti-bg: #111827;
+            --ti-text: #f9fafb;
+            --ti-danger: #fca5a5;
+            --ti-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
     }
 
     *,
@@ -27,20 +56,43 @@ export const widgetStyles = css`
         color: var(--ti-text);
         border-radius: var(--ti-radius);
         border: 1px solid var(--ti-border);
-        padding: 1.5rem;
-        max-width: 480px;
+        padding: var(--ti-padding);
+        max-width: var(--ti-max-width);
         margin: 0 auto;
-        box-shadow: 0 8px 24px rgba(17, 24, 39, 0.08);
+        box-shadow: var(--ti-shadow);
+        line-height: 1.5;
+    }
+
+    .ti-step {
         animation: ti-fade-in 0.2s ease;
     }
 
-    .ti-card[dir='rtl'] {
-        text-align: right;
+    p {
+        margin: 0;
     }
 
-    .ti-card[dir='rtl'] .ti-checkbox-group {
-        margin-left: 0;
-        margin-right: 1.6rem;
+    .ti-sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    :is(button, .ti-option input):focus-visible {
+        outline: 2px solid var(--_ti-accent-text);
+        outline-offset: 2px;
+    }
+
+    /* letter-spacing breaks the joins between Arabic letters */
+    .ti-card[dir='rtl'] * {
+        letter-spacing: normal;
+    }
+
+    .ti-card[dir='rtl'] .ti-arrow {
+        display: inline-block;
+        transform: scaleX(-1);
     }
 
     .ti-card button,
@@ -78,6 +130,11 @@ export const widgetStyles = css`
         font-weight: 700;
         margin: 0 0 0.25rem;
         letter-spacing: -0.01em;
+        text-wrap: balance;
+    }
+
+    .ti-title:focus {
+        outline: none;
     }
 
     .ti-subtitle {
@@ -86,22 +143,19 @@ export const widgetStyles = css`
         margin: 0 0 1.25rem;
     }
 
-    .ti-progress-track {
-        display: flex;
-        gap: 4px;
-        margin-bottom: 1.25rem;
-    }
-
-    .ti-progress-dot {
-        flex: 1;
+    .ti-progress {
         height: 5px;
         border-radius: 999px;
         background: var(--ti-border);
-        transition: background 0.2s ease;
+        margin-bottom: 1.25rem;
+        overflow: hidden;
     }
 
-    .ti-progress-dot.is-active {
+    .ti-progress-bar {
+        height: 100%;
+        border-radius: inherit;
         background: var(--ti-primary);
+        transition: width 0.3s ease;
     }
 
     .ti-field {
@@ -115,40 +169,163 @@ export const widgetStyles = css`
         margin-bottom: 0.4rem;
     }
 
-    .ti-select,
     .ti-input {
         width: 100%;
+        min-height: 2.75rem;
         padding: 0.7rem 0.85rem;
-        border-radius: calc(var(--ti-radius) - 6px);
+        border-radius: max(0px, calc(var(--ti-radius) - 6px));
         border: 1.5px solid var(--ti-border);
-        font-size: 0.95rem;
+        /* below 16px iOS zooms the page when the field is focused */
+        font-size: 1rem;
         background: var(--ti-bg);
         color: var(--ti-text);
         transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
-    .ti-select {
-        padding-right: 2.5rem;
+    .ti-input::placeholder {
+        color: var(--ti-muted);
+        opacity: 1;
     }
 
-    .ti-card[dir='rtl'] .ti-select {
-        padding-right: 0.85rem;
-        padding-left: 2.5rem;
+    .ti-card[dir='rtl'] .ti-input {
+        text-align: right;
     }
 
-    .ti-select:focus-visible,
     .ti-input:focus-visible {
         outline: none;
-        border-color: var(--ti-primary);
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--ti-primary) 20%, transparent);
+        border-color: var(--_ti-accent-text);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--ti-primary) 25%, transparent);
+    }
+
+    .ti-input[aria-invalid='true'] {
+        border-color: var(--ti-danger);
+    }
+
+    .ti-field-error {
+        color: var(--ti-danger);
+        font-size: 0.85rem;
+        margin-top: 0.35rem;
+    }
+
+    .ti-models {
+        max-height: 17rem;
+        overflow-y: auto;
+        border: 1.5px solid var(--ti-border);
+        border-radius: max(0px, calc(var(--ti-radius) - 6px));
+    }
+
+    .ti-models:empty,
+    .ti-empty:empty {
+        display: none;
+    }
+
+    .ti-search {
+        margin-bottom: 0.6rem;
+    }
+
+    .ti-brand {
+        position: sticky;
+        top: 0;
+        padding: 0.4rem 0.85rem;
+        background: var(--ti-bg);
+        color: var(--ti-muted);
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+
+    .ti-model {
+        display: block;
+        width: 100%;
+        min-height: 2.75rem;
+        padding: 0.55rem 0.85rem;
+        border: none;
+        background: transparent;
+        color: var(--ti-text);
+        font-size: 0.95rem;
+        text-align: start;
+        cursor: pointer;
+    }
+
+    .ti-model:hover {
+        background: var(--ti-surface);
+    }
+
+    .ti-model:focus-visible {
+        outline-offset: -2px;
+    }
+
+    .ti-selected {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        min-height: 2.75rem;
+        padding: 0.55rem 0.85rem;
+        border: 1.5px solid var(--ti-primary);
+        border-radius: max(0px, calc(var(--ti-radius) - 6px));
+        background: var(--ti-surface);
+        overflow-wrap: anywhere;
+    }
+
+    .ti-variants {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+        gap: 0.6rem;
+    }
+
+    .ti-variants .ti-option {
+        margin-bottom: 0;
+    }
+
+    .ti-empty {
+        color: var(--ti-muted);
+        font-size: 0.9rem;
+        padding: 0.5rem 0;
+    }
+
+    .ti-options {
+        margin-top: 1rem;
+    }
+
+    .ti-link {
+        flex-shrink: 0;
+        padding: 0.35rem 0;
+        border: none;
+        background: none;
+        color: inherit;
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        cursor: pointer;
+    }
+
+    .ti-edit {
+        margin-top: 0.9rem;
+        color: var(--ti-muted);
+    }
+
+    .ti-skeleton-row {
+        height: 2.75rem;
+        margin-bottom: 0.6rem;
+        border-radius: max(0px, calc(var(--ti-radius) - 6px));
+        background: var(--ti-border);
+        animation: ti-pulse 1.2s ease-in-out infinite alternate;
+    }
+
+    @keyframes ti-pulse {
+        to {
+            opacity: 0.45;
+        }
     }
 
     .ti-option {
         display: flex;
         align-items: center;
         gap: 0.65rem;
+        min-height: 2.75rem;
         padding: 0.75rem 0.9rem;
-        border-radius: calc(var(--ti-radius) - 4px);
+        border-radius: max(0px, calc(var(--ti-radius) - 4px));
         border: 1.5px solid var(--ti-border);
         margin-bottom: 0.6rem;
         cursor: pointer;
@@ -170,45 +347,31 @@ export const widgetStyles = css`
         font-weight: 600;
     }
 
-    .ti-option input[type='radio'] {
+    .ti-option input {
+        margin: 0;
         accent-color: var(--ti-primary);
         width: 1.05rem;
         height: 1.05rem;
         flex-shrink: 0;
     }
 
-    .ti-checkbox-group {
-        margin: 0.4rem 0 1.1rem 1.6rem;
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-    }
-
-    .ti-checkbox-group label {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        font-size: 0.9rem;
-        cursor: pointer;
-    }
-
-    .ti-checkbox-group input[type='checkbox'] {
-        accent-color: var(--ti-primary);
-        width: 1rem;
-        height: 1rem;
+    .ti-followups {
+        margin-top: 1.1rem;
     }
 
     .ti-actions {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        flex-wrap: wrap;
         gap: 0.75rem;
         margin-top: 1.5rem;
     }
 
     .ti-btn {
+        min-height: 2.75rem;
         padding: 0.7rem 1.2rem;
-        border-radius: calc(var(--ti-radius) - 4px);
+        border-radius: max(0px, calc(var(--ti-radius) - 4px));
         border: none;
         font-size: 0.92rem;
         font-weight: 600;
@@ -222,7 +385,7 @@ export const widgetStyles = css`
 
     .ti-btn.is-primary {
         background: var(--ti-primary);
-        color: #fff;
+        color: var(--ti-on-primary, var(--_ti-on-primary, #fff));
         flex: 1;
     }
 
@@ -232,7 +395,7 @@ export const widgetStyles = css`
 
     .ti-btn.is-secondary {
         background: transparent;
-        color: var(--ti-muted);
+        color: var(--ti-text);
         border: 1.5px solid var(--ti-border);
     }
 
@@ -259,11 +422,12 @@ export const widgetStyles = css`
     .ti-error {
         display: flex;
         align-items: center;
-        gap: 0.5rem;
-        color: #b91c1c;
-        background: #fef2f2;
-        border: 1px solid #fecaca;
-        border-radius: calc(var(--ti-radius) - 6px);
+        justify-content: space-between;
+        gap: 0.75rem;
+        color: var(--ti-danger);
+        background: color-mix(in srgb, var(--ti-danger) 8%, var(--ti-bg));
+        border: 1px solid color-mix(in srgb, var(--ti-danger) 30%, var(--ti-bg));
+        border-radius: max(0px, calc(var(--ti-radius) - 6px));
         padding: 0.6rem 0.8rem;
         font-size: 0.85rem;
         margin-bottom: 0.9rem;
@@ -276,26 +440,47 @@ export const widgetStyles = css`
     .ti-result-value {
         font-size: 2.25rem;
         font-weight: 800;
-        color: var(--ti-primary);
-        margin: 0.4rem 0 0.25rem;
+        color: var(--_ti-accent-text);
+        margin: 0.4rem 0 1rem;
+        overflow-wrap: anywhere;
         letter-spacing: -0.02em;
     }
 
-    .ti-result-breakdown {
-        color: var(--ti-muted);
-        font-size: 0.85rem;
+    .ti-result .ti-eyebrow {
+        justify-content: center;
+    }
+
+    .ti-breakdown {
         margin: 0 0 1.25rem;
+        font-size: 0.9rem;
+    }
+
+    .ti-breakdown div {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.55rem 0;
+        border-top: 1px solid var(--ti-border);
+    }
+
+    .ti-breakdown dt {
+        color: var(--ti-muted);
+    }
+
+    .ti-breakdown dd {
+        margin: 0;
+        font-weight: 600;
     }
 
     .ti-spinner {
         width: 1.1rem;
         height: 1.1rem;
-        border: 2px solid rgba(255, 255, 255, 0.4);
-        border-top-color: #fff;
+        border: 2px solid color-mix(in srgb, currentColor 35%, transparent);
+        border-top-color: currentColor;
         border-radius: 50%;
         display: inline-block;
         vertical-align: -2px;
-        margin-right: 0.4rem;
+        margin-inline-end: 0.4rem;
         animation: ti-spin 0.7s linear infinite;
     }
 
@@ -305,29 +490,18 @@ export const widgetStyles = css`
         }
     }
 
-    .ti-part-card {
-        border: 1.5px solid var(--ti-border);
-        border-radius: calc(var(--ti-radius) - 4px);
-        padding: 0.85rem 1rem;
-        margin-bottom: 0.75rem;
-    }
-
-    .ti-part-checkbox {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        margin-top: 0.55rem;
-        font-size: 0.85rem;
-        color: var(--ti-muted);
-    }
-
     @media (max-width: 480px) {
         .ti-card {
-            padding: 1.15rem;
-            border-radius: 0;
-            box-shadow: none;
-            border-left: none;
-            border-right: none;
+            padding: min(var(--ti-padding), 1.15rem);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation: none !important;
+            transition: none !important;
         }
     }
 `;

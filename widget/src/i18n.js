@@ -43,6 +43,25 @@ const translations = {
         'error-suspended-client': 'This trade-in calculator is temporarily unavailable because the vendor account is suspended.',
         'error-origin': 'This calculator is not authorized to run on this website. Please contact the website owner.',
         'error-rate-limit': 'Too many requests were sent. Please wait a moment and try again.',
+        'search-model': 'Search for your model',
+        'no-models': 'No models match your search.',
+        'no-devices': 'No devices are available for trade-in right now.',
+        'no-variants': 'No options are available for this model.',
+        change: 'Change',
+        loading: 'Loading...',
+        'try-again': 'Try again',
+        progress: 'Progress',
+        'select-issues': 'Select everything that applies',
+        'error-name': 'Enter your full name.',
+        'error-email': 'Enter a valid email address, like name@example.com.',
+        'error-phone': 'Enter a valid mobile number, like 01012345678.',
+        'error-quote': "We couldn't price this device. Check your details and try again.",
+        'edit-answers': 'Edit my answers',
+        'accepted-title': 'Offer accepted',
+        'accepted-subtitle': 'You accepted an offer of {price}.',
+        'declined-title': 'Offer declined',
+        'declined-subtitle': 'Changed your mind? You can go back to your offer.',
+        'view-offer': 'Back to my offer',
         questions: {
             power: { title: 'Power & Functionality', question: 'Is your device functional and able to turn on?', options: { yes: 'Yes, it works perfectly', no: "No, it won't turn on" } },
             repair_history: { title: 'Repair History', question: 'Has your device been repaired before?', options: { never: 'Never repaired', authorized: 'Authorised Service', local: 'Local / 3rd Party' } },
@@ -99,6 +118,25 @@ const translations = {
         'error-suspended-client': 'حاسبة الاستبدال غير متاحة مؤقتاً لأن حساب البائع موقوف.',
         'error-origin': 'هذه الحاسبة غير مصرح لها بالعمل على هذا الموقع. يرجى التواصل مع مسؤول الموقع.',
         'error-rate-limit': 'تم إرسال طلبات كثيرة. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.',
+        'search-model': 'ابحث عن موديل جهازك',
+        'no-models': 'لا توجد موديلات مطابقة لبحثك.',
+        'no-devices': 'لا توجد أجهزة متاحة للاستبدال حالياً.',
+        'no-variants': 'لا توجد خيارات متاحة لهذا الموديل.',
+        change: 'تغيير',
+        loading: 'جاري التحميل...',
+        'try-again': 'حاول مرة أخرى',
+        progress: 'التقدم',
+        'select-issues': 'حدد كل ما ينطبق',
+        'error-name': 'أدخل اسمك الكامل.',
+        'error-email': 'أدخل بريداً إلكترونياً صحيحاً، مثل name@example.com.',
+        'error-phone': 'أدخل رقم موبايل صحيحاً، مثل 01012345678.',
+        'error-quote': 'تعذر تسعير هذا الجهاز. راجع بياناتك وحاول مرة أخرى.',
+        'edit-answers': 'تعديل إجاباتي',
+        'accepted-title': 'تم قبول العرض',
+        'accepted-subtitle': 'لقد قبلت عرضاً بقيمة {price}.',
+        'declined-title': 'تم رفض العرض',
+        'declined-subtitle': 'غيرت رأيك؟ يمكنك العودة إلى عرضك.',
+        'view-offer': 'العودة إلى عرضي',
         questions: {
             power: { title: 'الطاقة والوظائف', question: 'هل الجهاز يعمل ويمكن تشغيله؟', options: { yes: 'نعم، يعمل بشكل مثالي', no: 'لا، لا يعمل' } },
             repair_history: { title: 'سجل الإصلاح', question: 'هل تم إصلاح الجهاز من قبل؟', options: { never: 'لم يتم إصلاحه', authorized: 'مركز خدمة معتمد', local: 'إصلاح محلي / طرف ثالث' } },
@@ -117,25 +155,43 @@ export function normalizeLanguage(value) {
     return String(value || 'en').toLowerCase().startsWith('ar') ? 'ar' : 'en';
 }
 
-export function createTranslator(language) {
-    const locale = translations[normalizeLanguage(language)];
-    return (key) => locale[key] ?? translations.en[key] ?? key;
+/**
+ * Vendor text overrides: either { key: text } for every language,
+ * or { en: { key: text }, ar: { key: text } } per language.
+ */
+function overridesFor(messages, language) {
+    if (!messages || typeof messages !== 'object') return {};
+    if (messages.en || messages.ar) return messages[normalizeLanguage(language)] ?? {};
+
+    return messages;
 }
 
-export function translateQuestionnaireStep(step, language) {
+export function createTranslator(language, messages) {
+    const locale = translations[normalizeLanguage(language)];
+    const overrides = overridesFor(messages, language);
+
+    return (key, values = {}) =>
+        Object.entries(values).reduce(
+            (text, [name, value]) => text.replaceAll(`{${name}}`, () => value),
+            String(overrides[key] ?? locale[key] ?? translations.en[key] ?? key)
+        );
+}
+
+export function translateQuestionnaireStep(step, language, messages) {
     const locale = translations[normalizeLanguage(language)].questions[step.key];
-    if (!locale) return step;
+    const custom = overridesFor(messages, language).questions?.[step.key];
+    if (!locale && !custom) return step;
 
     return {
         ...step,
-        title: locale.title,
-        question: locale.question,
+        title: custom?.title ?? locale?.title ?? step.title,
+        question: custom?.question ?? locale?.question ?? step.question,
         options: step.options.map((option) => ({
             ...option,
-            label: locale.options?.[option.value] ?? option.label,
+            label: custom?.options?.[option.value] ?? locale?.options?.[option.value] ?? option.label,
             conditional_checkboxes: option.conditional_checkboxes?.map((checkbox) => ({
                 ...checkbox,
-                label: locale.checkboxes?.[checkbox.value] ?? checkbox.label,
+                label: custom?.checkboxes?.[checkbox.value] ?? locale?.checkboxes?.[checkbox.value] ?? checkbox.label,
             })),
         })),
     };

@@ -1,56 +1,42 @@
-import { html } from 'lit';
+import { html, nothing } from 'lit';
+import { selectableParts } from '../state-machine.js';
+import { backButton, errorBanner, heading, optionCard, primaryButton, skeleton, stepForm } from './shared.js';
 
-export function partsSelectStep(state, dispatch, t) {
-    const parts = state.parts.filter(
-        (p) =>
-            String(p.product_id) === String(state.selectedProductId) &&
-            p.type !== null &&
-            p.type !== undefined &&
-            ![0, 1].includes(Number(p.type))
-    );
+export function partsSelectStep(ctx) {
+    const { state, dispatch, t } = ctx;
+    const parts = selectableParts(state);
+    const isSelected = (part) => state.repairedPartsBefore.some((id) => String(id) === String(part.id));
+    const nothingToPick = state.partsLoaded && parts.length === 0;
 
-    function toggleRepairedBefore(partId, checked) {
-        const next = checked
-            ? [...state.repairedPartsBefore, partId]
-            : state.repairedPartsBefore.filter((id) => id !== partId);
-
-        dispatch({ type: 'SET_REPAIRED_PARTS_BEFORE', partIds: next });
+    function toggle(part, checked) {
+        const others = state.repairedPartsBefore.filter((id) => String(id) !== String(part.id));
+        dispatch({ type: 'SET_REPAIRED_PARTS_BEFORE', partIds: checked ? [...others, part.id] : others });
     }
 
-    return html`
-        <p class="ti-eyebrow"><span>${t('repair-details')}</span></p>
-        <h2 class="ti-title">${t('repaired-parts')}</h2>
-        <p class="ti-subtitle">${t('repair-subtitle')}</p>
-        ${state.error ? html`<p class="ti-error">⚠ ${state.error}</p>` : null}
+    return stepForm(
+        () => dispatch({ type: 'PARTS_DONE' }),
+        html`
+            ${heading(t('repair-details'), t('repaired-parts'), t('repair-subtitle'))}
+            ${errorBanner(ctx, ['parts'])}
+            ${state.pending.parts ? skeleton(ctx, 3) : nothing}
+            ${nothingToPick ? html`<p class="ti-empty">${t('no-parts')}</p>` : nothing}
 
-        ${parts.length === 0 ? html`<p class="ti-subtitle">${t('no-parts')}</p>` : null}
+            <div class="ti-options" role="group" aria-label=${t('repaired-parts')}>
+                ${parts.map((part) =>
+                    optionCard({
+                        type: 'checkbox',
+                        name: 'repaired-parts',
+                        label: part.name,
+                        checked: isSelected(part),
+                        onChange: (checked) => toggle(part, checked),
+                    })
+                )}
+            </div>
 
-        ${parts.map(
-            (part) => html`
-                <div class="ti-part-card">
-                    <label class="ti-label">${part.name}</label>
-                    <label class="ti-part-checkbox">
-                        <input
-                            type="checkbox"
-                            .checked=${state.repairedPartsBefore.some((id) => String(id) === String(part.id))}
-                            @change=${(e) => toggleRepairedBefore(part.id, e.target.checked)}
-                        />
-                        ${t('replaced-part')}
-                    </label>
-                </div>
-            `
-        )}
-
-        <div class="ti-actions">
-            <button class="ti-btn is-ghost" @click=${() => dispatch({ type: 'BACK' })}>← ${t('back')}</button>
-            <button
-                class="ti-btn is-primary"
-                ?disabled=${state.repairedPartsBefore.length === 0}
-                @click=${() => dispatch({ type: 'PARTS_DONE' })}
-            >
-                ${t('continue')}
-            </button>
-        </div>
-    `;
+            <div class="ti-actions" part="actions">
+                ${backButton(ctx)}
+                ${primaryButton(t('continue'), { disabled: !nothingToPick && state.repairedPartsBefore.length === 0 })}
+            </div>
+        `
+    );
 }
-

@@ -1,6 +1,8 @@
-import { html } from 'lit';
+import { html, nothing } from 'lit';
+import { backButton, heading, optionCard, primaryButton, stepForm } from './shared.js';
 
-export function questionnaireStep(state, dispatch, t, translateStep) {
+export function questionnaireStep(ctx) {
+    const { state, dispatch, t, translateStep, autoAdvance } = ctx;
     const steps = state.questionnaire?.steps ?? [];
     const step = steps[state.questionnaireStepIndex];
 
@@ -8,81 +10,58 @@ export function questionnaireStep(state, dispatch, t, translateStep) {
         return html`<p>${t('loading-questionnaire')}</p>`;
     }
 
-    const localizedStep = translateStep(step);
+    const { title, question, options } = translateStep(step);
+    const answer = state.answers[step.key];
+    const followUps = options.find((o) => o.value === answer?.value)?.conditional_checkboxes ?? [];
+    const canContinue = Boolean(answer && (!followUps.length || answer.checkboxes.length > 0));
 
-    const currentAnswer = state.answers[step.key];
-    const selectedOption = localizedStep.options.find((o) => o.value === currentAnswer?.value);
-    const checkboxOptions = selectedOption?.conditional_checkboxes ?? [];
-    const canContinue = Boolean(
-        currentAnswer && (!checkboxOptions.length || currentAnswer.checkboxes.length > 0)
+    return stepForm(
+        () => dispatch({ type: 'QUESTIONNAIRE_NEXT' }),
+        html`
+            ${heading(
+                title,
+                question,
+                null,
+                html`<span>${t('step')} ${state.questionnaireStepIndex + 1} ${t('of')} ${steps.length}</span>`
+            )}
+
+            <div class="ti-options" role="radiogroup" aria-label=${question}>
+                ${options.map((option) =>
+                    optionCard({
+                        type: 'radio',
+                        name: step.key,
+                        label: option.label,
+                        checked: answer?.value === option.value,
+                        onPointerDown: autoAdvance.pointerDown,
+                        onChange: () => {
+                            dispatch({ type: 'SET_ANSWER', key: step.key, value: option.value });
+                            if (!option.conditional_checkboxes?.length) autoAdvance.answered();
+                        },
+                    })
+                )}
+            </div>
+
+            ${followUps.length
+                ? html`
+                      <div class="ti-followups" role="group" aria-labelledby="ti-followups-label">
+                          <p class="ti-label" id="ti-followups-label">${t('select-issues')}</p>
+                          ${followUps.map((checkbox) =>
+                              optionCard({
+                                  type: 'checkbox',
+                                  name: `${step.key}-issues`,
+                                  label: checkbox.label,
+                                  checked: answer.checkboxes.includes(checkbox.value),
+                                  onChange: (checked) =>
+                                      dispatch({ type: 'TOGGLE_CHECKBOX', key: step.key, value: checkbox.value, checked }),
+                              })
+                          )}
+                      </div>
+                  `
+                : nothing}
+
+            <div class="ti-actions" part="actions">
+                ${backButton(ctx)} ${primaryButton(t('next'), { disabled: !canContinue })}
+            </div>
+        `
     );
-
-    function selectOption(option) {
-        dispatch({ type: 'SET_ANSWER', key: step.key, value: option.value });
-    }
-
-    function toggleCheckbox(value, checked) {
-        dispatch({ type: 'TOGGLE_CHECKBOX', key: step.key, value, checked });
-    }
-
-    return html`
-        <div class="ti-progress-track">
-            ${steps.map(
-                (_, i) => html`<div class="ti-progress-dot ${i <= state.questionnaireStepIndex ? 'is-active' : ''}"></div>`
-            )}
-        </div>
-        <p class="ti-eyebrow">
-            <span>${localizedStep.title}</span>
-            <span>${t('step')} ${state.questionnaireStepIndex + 1} ${t('of')} ${steps.length}</span>
-        </p>
-
-        <h2 class="ti-title">${localizedStep.question}</h2>
-        ${state.error ? html`<p class="ti-error">⚠ ${state.error}</p>` : null}
-
-        <div style="margin-top:1rem;">
-            ${localizedStep.options.map(
-                (option) => html`
-                    <label class="ti-option ${currentAnswer?.value === option.value ? 'is-active' : ''}">
-                        <input
-                            type="radio"
-                            name=${step.key}
-                            .checked=${currentAnswer?.value === option.value}
-                            @change=${() => selectOption(option)}
-                        />
-                        ${option.label}
-                    </label>
-                `
-            )}
-        </div>
-        ${checkboxOptions.length
-            ? html`
-                  <div class="ti-checkbox-group">
-                      ${checkboxOptions.map(
-                          (cb) => html`
-                              <label>
-                                  <input
-                                      type="checkbox"
-                                      .checked=${(currentAnswer?.checkboxes ?? []).includes(cb.value)}
-                                      @change=${(e) => toggleCheckbox(cb.value, e.target.checked)}
-                                  />
-                                  ${cb.label}
-                              </label>
-                          `
-                      )}
-                  </div>
-              `
-            : null}
-
-        <div class="ti-actions">
-            <button class="ti-btn is-ghost" @click=${() => dispatch({ type: 'BACK' })}>← ${t('back')}</button>
-            <button
-                class="ti-btn is-primary"
-                ?disabled=${!canContinue}
-                @click=${() => dispatch({ type: 'QUESTIONNAIRE_NEXT' })}
-            >
-                ${t('next')}
-            </button>
-        </div>
-    `;
 }
-

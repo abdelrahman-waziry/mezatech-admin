@@ -1,36 +1,78 @@
-import { html } from 'lit';
+import { html, nothing } from 'lit';
+import { backButton, heading } from './shared.js';
 
-export function resultSummaryStep(state, onAccept, onReject, t) {
-    const { result } = state;
+function button(label, kind, onClick) {
+    return html`
+        <button type="button" class="ti-btn is-${kind}" part="button button-${kind}" @click=${onClick}>${label}</button>
+    `;
+}
+
+function breakdown({ state, t, money, hideBreakdown }) {
+    const { variantPrice, partsTotal } = state.result;
+    if (hideBreakdown || variantPrice == null || partsTotal == null) return nothing;
 
     return html`
-        <div class="ti-result">
-            <p class="ti-eyebrow"><span>${t('offer')}</span></p>
-            <h2 class="ti-title">${t('valuation')}</h2>
-            <div class="ti-result-value">${result.finalPrice.toFixed(2)} ${t('currency')}</div>
-            ${result.variantPrice !== undefined && result.partsTotal !== undefined
-                ? html`<p class="ti-result-breakdown">
-                    ${t('device-value')}: ${result.variantPrice.toFixed(2)} ${t('currency')} + ${t('parts-adjustment')}: ${result.partsTotal.toFixed(2)} ${t('currency')}
-                </p>`
-                : null}
+        <dl class="ti-breakdown" part="breakdown">
+            <div><dt>${t('device-value')}</dt><dd><bdi>${money(variantPrice)}</bdi></dd></div>
+            <div><dt>${t('parts-adjustment')}</dt><dd><bdi>${money(partsTotal)}</bdi></dd></div>
+        </dl>
+    `;
+}
 
-            <div class="ti-actions">
-                <button class="ti-btn is-secondary" @click=${onReject}>${t('decline')}</button>
-                <button class="ti-btn is-primary" @click=${onAccept}>${t('accept-offer')}</button>
+function decidedStep(ctx) {
+    const { state, dispatch, t, money } = ctx;
+    const accepted = state.decision === 'accepted';
+
+    return html`
+        <div class="ti-step ti-result">
+            <slot name=${accepted ? 'accepted' : 'declined'}>
+                ${heading(
+                    null,
+                    t(accepted ? 'accepted-title' : 'declined-title'),
+                    t(accepted ? 'accepted-subtitle' : 'declined-subtitle', { price: money(state.result.finalPrice) })
+                )}
+            </slot>
+            <div class="ti-actions" part="actions">
+                ${accepted
+                    ? nothing
+                    : button(t('view-offer'), 'primary', () => dispatch({ type: 'DECIDE', decision: null }))}
+                ${button(t('start-over'), 'secondary', () => dispatch({ type: 'RESTART' }))}
             </div>
         </div>
     `;
 }
 
-export function notEligibleStep(dispatch, t) {
+export function resultSummaryStep(ctx) {
+    const { state, dispatch, t, money, decide } = ctx;
+    if (state.decision) return decidedStep(ctx);
+
     return html`
-        <div class="ti-result">
-            <p class="ti-eyebrow"><span>${t('result')}</span></p>
-            <h2 class="ti-title">${t('not-eligible')}</h2>
-            <p class="ti-subtitle">${t('not-eligible-subtitle')}</p>
-            <div class="ti-actions">
-                <span></span>
-                <button class="ti-btn is-primary" @click=${() => dispatch({ type: 'RESTART' })}>${t('start-over')}</button>
+        <div class="ti-step ti-result">
+            ${heading(t('offer'), t('valuation'))}
+            <div class="ti-result-value" part="price"><bdi>${money(state.result.finalPrice)}</bdi></div>
+            ${breakdown(ctx)}
+            <slot name="offer-note"></slot>
+            <div class="ti-actions" part="actions">
+                ${button(t('decline'), 'secondary', () => decide('rejected'))}
+                ${button(t('accept-offer'), 'primary', () => decide('accepted'))}
+            </div>
+            <button type="button" class="ti-link ti-edit" @click=${() => dispatch({ type: 'BACK' })}>
+                ${t('edit-answers')}
+            </button>
+        </div>
+    `;
+}
+
+export function notEligibleStep(ctx) {
+    const { dispatch, t } = ctx;
+
+    return html`
+        <div class="ti-step ti-result">
+            <slot name="not-eligible">
+                ${heading(t('result'), t('not-eligible'), t('not-eligible-subtitle'))}
+            </slot>
+            <div class="ti-actions" part="actions">
+                ${backButton(ctx)} ${button(t('start-over'), 'primary', () => dispatch({ type: 'RESTART' }))}
             </div>
         </div>
     `;

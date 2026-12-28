@@ -1,8 +1,19 @@
-import { LitElement, html } from 'lit';
+import { LitElement, html, nothing } from 'lit';
+import { keyed } from 'lit/directives/keyed.js';
 import { widgetStyles } from './styles.js';
 import { ApiClient } from './api-client.js';
-import { STEPS, createInitialState, reducer } from './state-machine.js';
+import { STEPS, createInitialState, flowProgress, reducer } from './state-machine.js';
 import { buildCalculatePayload } from './payload-builder.js';
+import { CUSTOMER_FIELDS, compilePhonePattern, invalidCustomerFields, normalizePhone } from './customer.js';
+import {
+    STYLE_ATTRIBUTES,
+    createMoneyFormatter,
+    filterProducts,
+    jsonAttribute,
+    jsonChanged,
+    readableTextColor,
+    resolveColor,
+} from './options.js';
 import { deviceSelectStep } from './steps/device-select.js';
 import { questionnaireStep } from './steps/questionnaire-step.js';
 import { partsSelectStep } from './steps/parts-select.js';
@@ -10,32 +21,94 @@ import { contactStep } from './steps/contact-form.js';
 import { resultSummaryStep, notEligibleStep } from './steps/result-summary.js';
 import { createTranslator, isRtl, normalizeLanguage, translateQuestionnaireStep } from './i18n.js';
 
+const AUTO_ADVANCE_DELAY = 250;
+
+const STEP_VIEWS = {
+    [STEPS.DEVICE_SELECT]: deviceSelectStep,
+    [STEPS.QUESTIONNAIRE]: questionnaireStep,
+    [STEPS.PARTS_SELECT]: partsSelectStep,
+    [STEPS.CONTACT]: contactStep,
+    [STEPS.RESULT]: resultSummaryStep,
+    [STEPS.NOT_ELIGIBLE]: notEligibleStep,
+};
+
+const ERROR_KEYS = {
+    missing_client_id: 'error-missing-client',
+    invalid_client_id: 'error-invalid-client',
+    suspended_vendor: 'error-suspended-client',
+    origin_not_allowed: 'error-origin',
+};
+
+function errorKey(error) {
+    if (error?.status === 429) return 'error-rate-limit';
+    if (error?.status === 422) return 'error-quote';
+
+    return ERROR_KEYS[error?.code] ?? 'generic-error';
+}
+
+/** Identifies what is on screen, so a change means the customer moved to another view. */
+function viewKey(state) {
+    return [state.step, state.step === STEPS.QUESTIONNAIRE ? state.questionnaireStepIndex : '', state.decision ?? ''].join(':');
+}
+
+/** Every attribute, CSS variable, part, slot, event and method is documented in widget/README.md. */
 export class TradeInCalculator extends LitElement {
     static styles = widgetStyles;
 
     static properties = {
         apiBase: { attribute: 'api-base', type: String },
         clientId: { attribute: 'client-id', type: String },
+        language: { type: String },
+        lang: { type: String },
+
+        // look
+        theme: { type: String, reflect: true },
         primaryColor: { attribute: 'primary-color', type: String },
-        language: { attribute: 'language', type: String },
-        lang: { attribute: 'lang', type: String },
+        backgroundColor: { attribute: 'background-color', type: String },
+        textColor: { attribute: 'text-color', type: String },
+        radius: { type: String },
+        maxWidth: { attribute: 'max-width', type: String },
+        fontFamily: { attribute: 'font-family', type: String },
+
+        // content
+        messages: { converter: jsonAttribute, hasChanged: jsonChanged },
+        currency: { type: String },
+        locale: { type: String },
+        hideProgress: { attribute: 'hide-progress', type: Boolean },
+        hideBreakdown: { attribute: 'hide-breakdown', type: Boolean },
+
+        // behaviour
+        productId: { attribute: 'product-id', type: String },
+        variantId: { attribute: 'variant-id', type: String },
+        excludeBrands: { attribute: 'exclude-brands', type: String },
+        customer: { converter: jsonAttribute, hasChanged: jsonChanged },
+        phonePattern: { attribute: 'phone-pattern', type: String },
+        autoAdvance: { attribute: 'auto-advance', type: Boolean },
     };
 
     constructor() {
         super();
         this.apiBase = '';
         this.clientId = '';
-        this.primaryColor = '';
-        this.language = 'en';
-        this.lang = '';
+        this.excludeBrands = 'oppo';
         this._state = createInitialState();
+        this._run = 0; // bumped on restart or reconfiguration so late responses are dropped
+        this._pointerUsed = false;
     }
 
     connectedCallback() {
         super.connectedCallback();
-        this._ensureFontLoaded();
-        this._api = new ApiClient(this.apiBase, this.clientId);
-        this._loadInitialData();
+        if (!this.fontFamily) this._ensureFontLoaded();
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        clearTimeout(this._advanceTimer);
+    }
+
+    /** Clears the answers and returns to device selection. */
+    restart() {
+        this.dispatch({ type: 'RESTART' });
     }
 
     _ensureFontLoaded() {
@@ -54,144 +127,301 @@ export class TradeInCalculator extends LitElement {
         document.head.appendChild(fontLink);
     }
 
-    attributeChangedCallback(name, oldValue, newValue) {
-        super.attributeChangedCallback(name, oldValue, newValue);
-        if (name === 'primary-color' && newValue) {
-            this.style.setProperty('--ti-primary', newValue);
+    dispatch = (action) => {
+        const previous = this._state;
+        this._state = reducer(previous, action);
+        this.requestUpdate();
+
+        if (action.type === 'SELECT_PRODUCT' && action.productId != null) {
+            this._loadVariants();
         }
 
-        if ((name === 'language' || name === 'lang') && oldValue !== newValue) {
-            this.requestUpdate();
+        if (action.type === 'GO_TO_QUESTIONNAIRE' && !this._state.partsLoaded) {
+            this._loadParts();
+        }
+
+        if (action.type === 'RESTART') {
+            this._run++;
+            if (this._state.pending.catalog) this._loadCatalog(); // its response was just dropped
+            else this._applyPreselection();
+        }
+
+        this._announceStep(previous);
+    };
+
+    _announceStep(previous) {
+        const state = this._state;
+        if (viewKey(previous) === viewKey(state)) return;
+
+        clearTimeout(this._advanceTimer);
+        this._focusHeading = true;
+
+        const moved = previous.step !== state.step || previous.questionnaireStepIndex !== state.questionnaireStepIndex;
+        if (moved) {
+            this._emit('trade-in:step-change', {
+                step: state.step,
+                previousStep: previous.step,
+                questionKey:
+                    state.step === STEPS.QUESTIONNAIRE
+                        ? (state.questionnaire?.steps[state.questionnaireStepIndex]?.key ?? null)
+                        : null,
+            });
         }
     }
 
-    dispatch = (action) => {
-        this._state = reducer(this._state, action);
-        this.requestUpdate();
+    /** Runs one API request with its own pending and error state. Resolves to true on success. */
+    async _request(scope, load, productId) {
+        const run = this._run;
+        const isCurrent = () => run === this._run;
 
-        if (action.type === 'SELECT_PRODUCT') {
-            this._loadVariants(action.productId);
+        this.dispatch({ type: 'PENDING', scope, value: true, productId });
+        try {
+            const actions = await load();
+            if (!isCurrent()) return false;
+
+            this.dispatch({ type: 'PENDING', scope, value: false, productId });
+            actions.forEach(this.dispatch);
+            return true;
+        } catch (error) {
+            if (!isCurrent()) return false;
+
+            this.dispatch({ type: 'PENDING', scope, value: false, productId });
+            this.dispatch({ type: 'ERROR', scope, key: errorKey(error), productId });
+            this._emit('trade-in:error', { scope, status: error?.status ?? null, code: error?.code ?? null });
+            return false;
+        }
+    }
+
+    async _loadCatalog() {
+        const loaded = await this._request('catalog', async () => {
+            const [products, questionnaire] = await Promise.all([this._api.getProducts(), this._api.getQuestionnaire()]);
+            return [
+                { type: 'PRODUCTS_LOADED', products },
+                { type: 'QUESTIONNAIRE_LOADED', questionnaire },
+            ];
+        });
+        if (!loaded) return;
+
+        this._applyPreselection();
+        this._emit('trade-in:ready', { products: this._products.length });
+    }
+
+    async _loadVariants() {
+        const productId = this._state.selectedProductId;
+        const loaded = await this._request(
+            'variants',
+            async () => [{ type: 'VARIANTS_LOADED', productId, variants: await this._api.getVariants(productId) }],
+            productId
+        );
+
+        const wanted = String(productId) === String(this.productId) && this.variantId;
+        if (loaded && wanted && this._state.variants.some((variant) => String(variant.id) === String(wanted))) {
+            this.dispatch({ type: 'SELECT_VARIANT', variantId: wanted });
+        }
+    }
+
+    _loadParts() {
+        const productId = this._state.selectedProductId;
+
+        return this._request(
+            'parts',
+            async () => [{ type: 'PARTS_LOADED', productId, parts: await this._api.getParts(productId) }],
+            productId
+        );
+    }
+
+    _retry = (scope) => {
+        if (scope === 'catalog') this._loadCatalog();
+        if (scope === 'variants') this._loadVariants();
+        if (scope === 'parts') this._loadParts();
+    };
+
+    _applyPreselection() {
+        const isOffered = this._products.some((product) => String(product.id) === String(this.productId));
+
+        if (this.productId && isOffered && this._state.step === STEPS.DEVICE_SELECT && !this._state.selectedProductId) {
+            this.dispatch({ type: 'SELECT_PRODUCT', productId: this.productId });
+        }
+    }
+
+    _submit = async () => {
+        if (this._state.pending.quote) return;
+
+        const pattern = compilePhonePattern(this.phonePattern);
+        const invalid = invalidCustomerFields(this._state.customer, pattern);
+        if (invalid.length) {
+            this.dispatch({ type: 'TOUCH', fields: CUSTOMER_FIELDS });
+            await this.updateComplete;
+            this.renderRoot.querySelector('[aria-invalid="true"]')?.focus();
+            return;
         }
 
-        if (action.type === 'GO_TO_QUESTIONNAIRE' && this._state.selectedProductId) {
-            this._loadParts(this._state.selectedProductId);
+        this.dispatch({
+            type: 'UPDATE_CUSTOMER',
+            customer: { phoneNumber: normalizePhone(this._state.customer.phoneNumber, pattern) },
+        });
+
+        const run = this._run;
+        const loaded = await this._request('quote', async () => {
+            // Pricing depends on the parts list, so never quote without it.
+            if (!this._state.partsLoaded) {
+                const { selectedProductId: productId } = this._state;
+                const parts = await this._api.getParts(productId);
+                if (run !== this._run) return [];
+                this.dispatch({ type: 'PARTS_LOADED', productId, parts });
+            }
+
+            return [{ type: 'RESULT_LOADED', result: await this._api.calculate(buildCalculatePayload(this._state)) }];
+        });
+
+        if (loaded) this._emit('trade-in:quote', { result: this._state.result });
+    };
+
+    _decide = (decision) => {
+        const { result } = this._state;
+        const detail = decision === 'accepted' ? { result, payload: buildCalculatePayload(this._state) } : { result };
+
+        // Calling preventDefault() on the event keeps the offer on screen for pages that show their own confirmation.
+        if (this._emit(`trade-in:${decision}`, detail, true)) {
+            this.dispatch({ type: 'DECIDE', decision });
         }
     };
 
-    async _loadInitialData() {
-        this.dispatch({ type: 'LOADING', value: true });
-        try {
-            const [products, questionnaire] = await Promise.all([
-                this._api.getProducts(),
-                this._api.getQuestionnaire(),
-            ]);
-            this.dispatch({ type: 'PRODUCTS_LOADED', products });
-            this.dispatch({ type: 'QUESTIONNAIRE_LOADED', questionnaire });
-        } catch (err) {
-            this.dispatch({ type: 'ERROR', message: this._friendlyError(err) });
-        } finally {
-            this.dispatch({ type: 'LOADING', value: false });
+    /** Returns false when a listener cancelled the event. */
+    _emit(name, detail, cancelable = false) {
+        const legacyName = { 'trade-in:accepted': 'onaccepted', 'trade-in:rejected': 'onrejected' }[name];
+
+        return [name, legacyName]
+            .filter(Boolean)
+            .map((type) => this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true, cancelable })))
+            .every(Boolean);
+    }
+
+    // Radios fire the same change event for taps and arrow keys. Only taps may auto-advance,
+    // otherwise keyboard users could never move past the first option.
+    _advance = {
+        pointerDown: () => {
+            this._pointerUsed = true;
+        },
+        answered: () => {
+            const tapped = this._pointerUsed;
+            this._pointerUsed = false;
+            clearTimeout(this._advanceTimer);
+            if (!this.autoAdvance || !tapped) return;
+
+            this._advanceTimer = setTimeout(() => this.dispatch({ type: 'QUESTIONNAIRE_NEXT' }), AUTO_ADVANCE_DELAY);
+        },
+    };
+
+    get _products() {
+        return filterProducts(this._state.products, this.excludeBrands);
+    }
+
+    willUpdate(changed) {
+        for (const [property, cssProperty] of Object.entries(STYLE_ATTRIBUTES)) {
+            if (!changed.has(property)) continue;
+
+            if (this[property]) this.style.setProperty(cssProperty, this[property]);
+            else if (changed.get(property)) this.style.removeProperty(cssProperty);
+        }
+
+        this.style.setProperty('--_ti-on-primary', this._onPrimaryColor());
+
+        if (changed.has('customer') && this.customer) {
+            const known = CUSTOMER_FIELDS.filter((field) => this.customer[field] != null);
+            this._state = reducer(this._state, {
+                type: 'UPDATE_CUSTOMER',
+                customer: Object.fromEntries(known.map((field) => [field, String(this.customer[field])])),
+            });
         }
     }
 
-    async _loadVariants(productId) {
-        this.dispatch({ type: 'LOADING', value: true });
-        try {
-            const variants = await this._api.getVariants(productId);
-            this.dispatch({ type: 'VARIANTS_LOADED', variants });
-        } catch (err) {
-            this.dispatch({ type: 'ERROR', message: this._friendlyError(err) });
-        } finally {
-            this.dispatch({ type: 'LOADING', value: false });
+    updated(changed) {
+        if (changed.has('apiBase') || changed.has('clientId')) {
+            this._run++;
+            this._api = new ApiClient(this.apiBase ?? '', this.clientId ?? '');
+            this._loadCatalog();
+        } else if (changed.has('productId')) {
+            this._applyPreselection();
+        }
+
+        if (this._focusHeading) {
+            this._focusHeading = false;
+            this._moveToHeading();
         }
     }
 
-    async _loadParts(productId) {
-        this.dispatch({ type: 'LOADING', value: true });
-        try {
-            const parts = await this._api.getParts(productId);
-            this.dispatch({ type: 'PARTS_LOADED', parts });
-        } catch (err) {
-            this.dispatch({ type: 'ERROR', message: this._friendlyError(err) });
-        } finally {
-            this.dispatch({ type: 'LOADING', value: false });
-        }
+    /** Lets screen readers announce the new step, and brings it into view if the page scrolled past it. */
+    _moveToHeading() {
+        this.renderRoot.querySelector('.ti-title')?.focus({ preventScroll: true });
+
+        const card = this.renderRoot.querySelector('.ti-card');
+        if (card && card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: 'start' });
     }
 
-    async _submitCalculation() {
-        this.dispatch({ type: 'LOADING', value: true });
-        try {
-            const payload = buildCalculatePayload(this._state);
-            const result = await this._api.calculate(payload);
-            this.dispatch({ type: 'RESULT_LOADED', result });
-        } catch (err) {
-            this.dispatch({ type: 'ERROR', message: this._friendlyError(err) });
-        } finally {
-            this.dispatch({ type: 'LOADING', value: false });
-        }
-    }
-
-    _friendlyError(error) {
-        const language = normalizeLanguage(this.getAttribute('language') || this.getAttribute('lang') || 'en');
-        const t = createTranslator(language);
-        const messages = {
-            missing_client_id: 'error-missing-client',
-            invalid_client_id: 'error-invalid-client',
-            suspended_vendor: 'error-suspended-client',
-            origin_not_allowed: 'error-origin',
-        };
-
-        if (error?.status === 429) return t('error-rate-limit');
-
-        return t(messages[error?.code] ?? 'generic-error');
-    }
-
-    _emit(name, detail) {
-        this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
-
-        const legacyName = name === 'trade-in:accepted' ? 'onaccepted' : name === 'trade-in:rejected' ? 'onrejected' : null;
-        if (legacyName) {
-            this.dispatchEvent(new CustomEvent(legacyName, { detail, bubbles: true, composed: true }));
-        }
+    _onPrimaryColor() {
+        const rgb = resolveColor(getComputedStyle(this).getPropertyValue('--ti-primary').trim());
+        return rgb ? readableTextColor(rgb) : '#ffffff';
     }
 
     render() {
         const state = this._state;
-        const language = normalizeLanguage(this.getAttribute('language') || this.getAttribute('lang') || 'en');
-        const t = createTranslator(language);
-        const translateStep = (step) => translateQuestionnaireStep(step, language);
-        let body;
+        const language = normalizeLanguage(this.language || this.lang);
+        const t = createTranslator(language, this.messages);
+        const progress = Math.round(flowProgress(state) * 100);
 
-        switch (state.step) {
-            case STEPS.DEVICE_SELECT:
-                body = deviceSelectStep(state, this.dispatch, t);
-                break;
-            case STEPS.QUESTIONNAIRE:
-                body = questionnaireStep(state, this.dispatch, t, translateStep);
-                break;
-            case STEPS.PARTS_SELECT:
-                body = partsSelectStep(state, this.dispatch, t);
-                break;
-            case STEPS.CONTACT:
-                body = contactStep(state, this.dispatch, () => this._submitCalculation(), t);
-                break;
-            case STEPS.RESULT:
-                body = resultSummaryStep(
-                    state,
-                    () => this._emit('trade-in:accepted', { result: state.result, payload: buildCalculatePayload(state) }),
-                    () => this._emit('trade-in:rejected', { result: state.result }),
-                    t
-                );
-                break;
-            case STEPS.NOT_ELIGIBLE:
-                body = notEligibleStep(this.dispatch, t);
-                break;
-            default:
-                body = html`<p>${t('generic-error')}</p>`;
-        }
+        const view = STEP_VIEWS[state.step]({
+            state,
+            dispatch: this.dispatch,
+            t,
+            translateStep: (step) => translateQuestionnaireStep(step, language, this.messages),
+            money: createMoneyFormatter(
+                this.locale || (language === 'ar' ? 'ar-EG-u-nu-latn' : 'en'),
+                this.currency ?? t('currency')
+            ),
+            products: this._products,
+            hideBreakdown: this.hideBreakdown,
+            phonePattern: compilePhonePattern(this.phonePattern),
+            autoAdvance: this._advance,
+            retry: this._retry,
+            submit: this._submit,
+            decide: this._decide,
+        });
 
-        return html`<div class="ti-card" dir=${isRtl(language) ? 'rtl' : 'ltr'}>${body}</div>`;
+        // Bound as .style (a property) because a style attribute is blocked by a strict style-src policy.
+        return html`
+            <div
+                class="ti-card"
+                part="card"
+                lang=${language}
+                dir=${isRtl(language) ? 'rtl' : 'ltr'}
+                @keydown=${() => {
+                    this._pointerUsed = false;
+                }}
+            >
+                <slot name="header"></slot>
+                ${this.hideProgress
+                    ? nothing
+                    : html`
+                          <div
+                              class="ti-progress"
+                              part="progress"
+                              role="progressbar"
+                              aria-label=${t('progress')}
+                              aria-valuemin="0"
+                              aria-valuemax="100"
+                              aria-valuenow=${progress}
+                          >
+                              <div class="ti-progress-bar" part="progress-bar" .style=${`width:${Math.max(progress, 4)}%`}></div>
+                          </div>
+                      `}
+                ${keyed(viewKey(state), view)}
+                <slot name="footer"></slot>
+            </div>
+        `;
     }
 }
 
-customElements.define('trade-in-calculator', TradeInCalculator);
+if (!customElements.get('trade-in-calculator')) {
+    customElements.define('trade-in-calculator', TradeInCalculator);
+}

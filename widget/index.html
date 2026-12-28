@@ -2,16 +2,61 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Trade-In Widget — Dev Harness</title>
+    <style>
+        body { font-family: system-ui, sans-serif; margin: 0; padding: 1rem; background: #f3f4f6; }
+        #controls { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-bottom: 1.5rem; }
+        #log { max-width: 480px; margin: 1.5rem auto 0; font-size: 0.8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+    </style>
 </head>
 <body>
-    <h1>Trade-In Calculator — Dev Harness</h1>
-    <trade-in-calculator
-        api-base="http://localhost:8000/api/v1/vendor/public"
-        client-id="pk_live_test123"
-        primary-color="#ff5722"
-    ></trade-in-calculator>
+    <!--
+        Uses a mock API by default. For the real backend:
+        ?api=http://localhost:8000/api/v1/vendor/public&client=YOUR_EMBED_KEY
+        Any other query parameter is set as an attribute: ?language=ar&theme=dark&radius=0px
+    -->
+    <form id="controls">
+        <label>Language <select name="language"><option>en</option><option>ar</option></select></label>
+        <label>Theme <select name="theme"><option>light</option><option>dark</option><option>auto</option></select></label>
+        <label>Brand colour <input name="primary-color" type="color" value="#2563eb" /></label>
+        <label>Radius <input name="radius" type="range" min="0" max="28" value="14" /></label>
+        <label><input name="auto-advance" type="checkbox" /> Auto-advance</label>
+    </form>
 
-    <script type="module" src="/src/trade-in-calculator.js"></script>
+    <div id="mount"></div>
+    <pre id="log"></pre>
+
+    <script type="module">
+        import { installMockApi, mock } from '/dev/mock-api.js';
+        import '/src/trade-in-calculator.js';
+
+        const params = new URLSearchParams(location.search);
+        const widget = document.createElement('trade-in-calculator');
+
+        if (!params.has('api')) {
+            installMockApi();
+            window.mock = mock;
+        }
+        widget.setAttribute('api-base', params.get('api') ?? mock.base);
+        widget.setAttribute('client-id', params.get('client') ?? 'pk_dev');
+        params.delete('api');
+        params.delete('client');
+        params.forEach((value, name) => widget.setAttribute(name, value));
+
+        const log = document.getElementById('log');
+        for (const name of ['ready', 'step-change', 'quote', 'accepted', 'rejected', 'error']) {
+            widget.addEventListener(`trade-in:${name}`, (event) => {
+                log.textContent = `trade-in:${name} ${JSON.stringify(event.detail)}\n${log.textContent}`;
+            });
+        }
+
+        document.getElementById('controls').addEventListener('input', ({ target }) => {
+            if (target.type === 'checkbox') widget.toggleAttribute(target.name, target.checked);
+            else widget.setAttribute(target.name, target.type === 'range' ? `${target.value}px` : target.value);
+        });
+
+        document.getElementById('mount').append(widget);
+    </script>
 </body>
 </html>
