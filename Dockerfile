@@ -26,9 +26,10 @@ RUN apt-get update && apt-get install -y \
     libxml2-dev \
     libicu-dev \
     libjpeg-dev \
+    libwebp-dev \
     libfreetype6-dev \
     mariadb-client \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install \
     pdo \
     pdo_mysql \
@@ -57,6 +58,11 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 # Copy application files common to all
 COPY . .
+
+# Uploaded files must never run. The config test fails the build, not the live site.
+RUN cp docker/apache-uploads.conf /etc/apache2/conf-available/zz-uploads.conf \
+    && a2enconf zz-uploads \
+    && apache2ctl configtest
 
 # Copy built frontend assets
 COPY --from=frontend /app/public/build public/build

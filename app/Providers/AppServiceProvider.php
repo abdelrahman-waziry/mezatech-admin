@@ -48,5 +48,8 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute(60)->by($vendor?->id ?? $request->ip());
         });
+
+        // Public endpoints used by the desktop station: two requests per phone.
+        RateLimiter::for('diagnostics', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
     }
 }

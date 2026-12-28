@@ -68,7 +68,7 @@ Route::middleware('api')->prefix('v1')->group(function () {
     });
 
     // Diagnostics Ingestion Routes (Public)
-    Route::prefix('diagnostics')->group(function () {
+    Route::prefix('diagnostics')->middleware('throttle:diagnostics')->group(function () {
         Route::post('hardware', [\App\Http\Controllers\Api\DiagnosticController::class, 'storeHardware']);
         Route::post('cosmetic', [\App\Http\Controllers\Api\DiagnosticController::class, 'storeCosmetic']);
     });

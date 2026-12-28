@@ -3,14 +3,25 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\DiagnosticImage;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use RuntimeException;
 
 class DiagnosticController extends Controller
 {
+    /** Used in storage paths, so nothing but letters, digits and dashes. */
+    private const DEVICE_ID_RULES = ['required', 'string', 'regex:/\A[A-Za-z0-9-]{8,64}\z/'];
+
+    private const MAX_IMAGES = 8;
+
     public function storeHardware(Request $request)
     {
         $validated = $request->validate([
-            'device_id' => 'required|string',
+            'device_id' => self::DEVICE_ID_RULES,
             'timestamp' => 'nullable|date',
             'summary' => 'nullable|array',
             'battery' => 'nullable|array',
@@ -40,7 +51,7 @@ class DiagnosticController extends Controller
     public function storeCosmetic(Request $request)
     {
         $validated = $request->validate([
-            'device_id' => 'required|string',
+            'device_id' => self::DEVICE_ID_RULES,
             'timestamp' => 'nullable|date',
             'grade' => 'nullable|string',
             'label' => 'nullable|string',
@@ -50,28 +61,27 @@ class DiagnosticController extends Controller
             'total_defects' => 'nullable|integer',
             'defect_summary' => 'nullable|array',
             'image_scores' => 'nullable|array',
-            'images' => 'nullable|array',
+            'images' => ['nullable', 'array', 'max:' . self::MAX_IMAGES],
+            'images.*' => ['required', 'string', 'max:' . DiagnosticImage::MAX_ENCODED_LENGTH],
         ]);
+
+        // Every image is checked before anything is stored, so one bad image rejects the whole report.
+        $images = $this->readImages($validated['images'] ?? []);
 
         $device = \App\Models\DiagnosticDevice::firstOrCreate(
             ['uuid' => $validated['device_id']]
         );
 
         $savedImages = [];
-        if (!empty($validated['images'])) {
-            foreach ($validated['images'] as $view => $base64Data) {
-                // Remove prefix if exists (e.g. data:image/jpeg;base64,)
-                if (preg_match('/^data:image\/(\w+);base64,/', $base64Data, $type)) {
-                    $base64Data = substr($base64Data, strpos($base64Data, ',') + 1);
-                    $extension = strtolower($type[1]); // jpg, png, etc.
-                } else {
-                    $extension = 'jpg';
-                }
+        foreach ($images as $view => $image) {
+            // The random part keeps two reports in the same second from overwriting each other.
+            $imageName = 'cosmetic/' . $device->uuid . '/' . time() . '_' . $view . '_' . Str::lower(Str::random(12)) . '.' . $image->extension;
 
-                $imageName = 'cosmetic/' . $device->uuid . '/' . time() . '_' . $view . '.' . $extension;
-                \Illuminate\Support\Facades\Storage::disk('public')->put($imageName, base64_decode($base64Data));
-                $savedImages[$view] = \Illuminate\Support\Facades\Storage::url($imageName);
+            if (! Storage::disk('public')->put($imageName, $image->contents)) {
+                throw new RuntimeException('Could not store a cosmetic report image.');
             }
+
+            $savedImages[$view] = Storage::url($imageName);
         }
 
         $report = \App\Models\CosmeticReport::create([
@@ -89,5 +99,32 @@ class DiagnosticController extends Controller
         ]);
 
         return response()->json(['message' => 'Cosmetic report saved successfully', 'report_id' => $report->id], 201);
+    }
+
+    /**
+     * @param  array<array-key, string>  $images  base64 photos keyed by view name
+     * @return array<array-key, DiagnosticImage>
+     */
+    private function readImages(array $images): array
+    {
+        foreach (array_keys($images) as $view) {
+            if (! preg_match('/\A[a-z0-9_]{1,40}\z/', (string) $view)) {
+                throw ValidationException::withMessages([
+                    'images' => 'Image view names may only contain lowercase letters, digits and underscores.',
+                ]);
+            }
+        }
+
+        $clean = [];
+
+        foreach ($images as $view => $data) {
+            try {
+                $clean[$view] = DiagnosticImage::fromBase64($data);
+            } catch (InvalidArgumentException $e) {
+                throw ValidationException::withMessages(["images.{$view}" => $e->getMessage()]);
+            }
+        }
+
+        return $clean;
     }
 }
