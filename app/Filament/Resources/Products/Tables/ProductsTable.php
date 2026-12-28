@@ -2,10 +2,16 @@
 
 namespace App\Filament\Resources\Products\Tables;
 
+use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Models\Product;
+use App\Services\ProductSpreadsheetService;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
+use Filament\Notifications\Notification;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 use App\Filament\Resources\Products\ProductResource;
 
 class ProductsTable
@@ -85,8 +91,23 @@ class ProductsTable
                     })
             ])
             ->toolbarActions([
-                // Intentionally empty:
-                // Avoid destructive actions on external data
+                // No destructive bulk actions: avoid them on external data
+                BulkAction::make('export_products_for_edit')
+                    ->label('Export for bulk edit')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->visible(fn (): bool => ListProducts::canImport('update'))
+                    ->action(function (Collection $records, ProductSpreadsheetService $service) {
+                        try {
+                            return $service->downloadProducts($records->modelKeys());
+                        } catch (ValidationException $exception) {
+                            Notification::make()
+                                ->danger()
+                                ->title('Export failed')
+                                ->body($exception->getMessage())
+                                ->persistent()
+                                ->send();
+                        }
+                    }),
             ])
             ->defaultSort('created_at', 'desc');
     }

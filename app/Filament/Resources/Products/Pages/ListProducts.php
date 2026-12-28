@@ -31,7 +31,7 @@ class ListProducts extends ListRecords
             Action::make('import_products')
                 ->label('Import Excel')
                 ->icon('heroicon-o-arrow-up-tray')
-                ->visible(fn (): bool => $this->canImport())
+                ->visible(fn (): bool => self::canImport('create') || self::canImport('update'))
                 ->schema([
                     FileUpload::make('file')
                         ->label('Completed Excel template')
@@ -41,13 +41,13 @@ class ListProducts extends ListRecords
                         ->required(),
                 ])
                 ->action(function (array $data, ProductSpreadsheetService $service): void {
-                    foreach ([Product::class, Variant::class, Feature::class, VariantFeature::class] as $model) {
-                        Gate::authorize('create', $model);
-                    }
+                    $canCreate = self::canImport('create');
+                    $canUpdate = self::canImport('update');
+                    abort_unless($canCreate || $canUpdate, 403);
                     /** @var TemporaryUploadedFile $file */
                     $file = $data['file'];
                     try {
-                        $counts = $service->import($file->getRealPath());
+                        $counts = $service->import($file->getRealPath(), $canCreate, $canUpdate);
                     } catch (ValidationException $exception) {
                         Notification::make()
                             ->danger()
@@ -61,18 +61,18 @@ class ListProducts extends ListRecords
                     Notification::make()
                         ->success()
                         ->title('Products imported')
-                        ->body("Created {$counts['products']} products and {$counts['variants']} variants.")
+                        ->body("Created {$counts['products']} products and {$counts['variants']} variants. Updated {$counts['products_updated']} products and {$counts['variants_updated']} variants.")
                         ->send();
                 }),
             CreateAction::make(),
         ];
     }
 
-    private function canImport(): bool
+    /** @param  'create'|'update'  $ability */
+    public static function canImport(string $ability): bool
     {
-        return Gate::allows('create', Product::class)
-            && Gate::allows('create', Variant::class)
-            && Gate::allows('create', Feature::class)
-            && Gate::allows('create', VariantFeature::class);
+        // Policies need an instance for "update"; a blank one is enough as they only check the permission.
+        return collect([Product::class, Variant::class, Feature::class, VariantFeature::class])
+            ->every(fn (string $model): bool => Gate::allows($ability, new $model));
     }
 }

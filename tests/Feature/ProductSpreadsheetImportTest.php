@@ -6,6 +6,7 @@ use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Models\Brand;
 use App\Models\Product;
 use App\Models\User;
+use App\Models\VariantFeature;
 use App\Services\ProductSpreadsheetService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,6 +17,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Tests\TestCase;
 
 class ProductSpreadsheetImportTest extends TestCase
@@ -51,7 +53,7 @@ class ProductSpreadsheetImportTest extends TestCase
             ['PHONE-2', 'Other phone', 1, 1, 50, 10],
         ]);
 
-        $this->assertSame(['products' => 2, 'variants' => 2], app(ProductSpreadsheetService::class)->import($this->workbookPath));
+        $this->assertSame(['products' => 2, 'variants' => 2, 'products_updated' => 0, 'variants_updated' => 0], app(ProductSpreadsheetService::class)->import($this->workbookPath));
         $this->assertDatabaseCount('products', 2);
         $this->assertDatabaseCount('variants', 2);
         $this->assertDatabaseCount('features', 2);
@@ -144,13 +146,214 @@ class ProductSpreadsheetImportTest extends TestCase
         $this->assertDatabaseCount('variant_features', 1);
     }
 
-    private function writeWorkbook(array $rows): void
+    public function test_exported_products_import_back_without_changes(): void
+    {
+        $product = $this->createPhone();
+        // Values the sheet cannot express, or that look like formulas, must survive an untouched round trip.
+        $product->update(['description' => '=not a formula', 'notes' => "Line 1\nLine 2"]);
+        $product->features()->first()->values()->first()->update(['value' => '128=GB;odd']);
+        Product::create(['sku' => '00123', 'name' => 'No variants', 'brand_id' => null, 'condition' => 0, 'minimum_buying_price' => 1.25, 'waste_price' => 1]);
+        $before = $this->snapshot();
+
+        $this->exportWorkbook(Product::pluck('id')->all());
+
+        $this->assertSame(['products' => 0, 'variants' => 0, 'products_updated' => 0, 'variants_updated' => 0], $this->import());
+        $this->assertSame($before, $this->snapshot());
+    }
+
+    public function test_edited_export_updates_products_variants_and_attributes_in_place(): void
+    {
+        $product = $this->createPhone();
+        $untouched = Product::create(['sku' => 'OTHER', 'name' => 'Other', 'brand_id' => 1, 'condition' => 0, 'minimum_buying_price' => 1, 'waste_price' => 1]);
+        [$black, $blue] = $product->variants()->orderBy('id')->get()->all();
+
+        $this->exportWorkbook([$product->id], function ($sheet) use ($product): void {
+            $this->assertSame(3, $sheet->getHighestDataRow());
+            foreach ([2, 3] as $row) {
+                $sheet->setCellValue("A{$row}", 'PHONE-RENAMED');
+                $sheet->setCellValue("E{$row}", 150.5);
+            }
+            $sheet->setCellValue('I2', 'Black 256');
+            $sheet->setCellValue('J2', 300);
+            $sheet->setCellValue('O2', 'Storage=256GB');
+            $sheet->setCellValue('J3', null);
+            // A new variant on the existing product.
+            $sheet->fromArray(['PHONE-RENAMED', 'Phone', 1, 0, 150.5, 25, null, null, 'Red', 210, null, null, null, 4, 'Storage=128GB;Color=Red', $product->id], null, 'A4', true);
+        });
+
+        $this->assertSame(['products' => 0, 'variants' => 1, 'products_updated' => 1, 'variants_updated' => 2], $this->import());
+        $this->assertDatabaseCount('products', 2);
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'sku' => 'PHONE-RENAMED', 'minimum_buying_price' => 150.5]);
+        $this->assertDatabaseHas('products', ['id' => $untouched->id, 'sku' => 'OTHER']);
+        $this->assertDatabaseHas('variants', ['id' => $black->id, 'name' => 'Black 256', 'buying_price' => 300, 'stock' => 2]);
+        $this->assertDatabaseHas('variants', ['id' => $blue->id, 'name' => 'Blue 128', 'buying_price' => null, 'stock' => 0]);
+        $this->assertDatabaseHas('variants', ['product_id' => $product->id, 'name' => 'Red', 'stock' => 4]);
+        $this->assertDatabaseCount('features', 2);
+        $this->assertSame(['Storage=256GB'], $this->attributes($black->id));
+        $this->assertSame(['Storage=128GB', 'Color=Blue'], $this->attributes($blue->id));
+    }
+
+    public function test_rows_left_out_of_an_edit_are_not_deleted(): void
+    {
+        $product = $this->createPhone();
+        $this->exportWorkbook([$product->id], fn ($sheet) => $sheet->removeRow(3));
+
+        $this->import();
+        $this->assertDatabaseCount('variants', 2);
+    }
+
+    public function test_invalid_ids_and_conflicts_reject_an_edit(): void
+    {
+        $product = $this->createPhone();
+        $other = Product::create(['sku' => 'OTHER', 'name' => 'Other', 'brand_id' => 1, 'condition' => 0, 'minimum_buying_price' => 1, 'waste_price' => 1]);
+        $foreign = $other->variants()->create(['name' => 'Foreign', 'stock' => 1]);
+        $before = $this->snapshot();
+
+        $cases = [
+            'does not exist' => fn ($sheet) => $sheet->setCellValue('P2', 9999),
+            'does not belong' => fn ($sheet) => $sheet->setCellValue('Q2', $foreign->id),
+            'used more than once' => fn ($sheet) => $sheet->setCellValue('Q3', $sheet->getCell('Q2')->getValue()),
+            'duplicate variant name' => fn ($sheet) => $sheet->setCellValue('I2', 'Blue 128'),
+            'SKU OTHER already exists' => fn ($sheet) => $sheet->setCellValue('A2', 'OTHER')->setCellValue('A3', 'OTHER'),
+            'more than one SKU' => fn ($sheet) => $sheet->setCellValue('A3', 'PHONE-SPLIT'),
+            'SKU PHONE already exists' => fn ($sheet) => $sheet->removeColumn('P', 2),
+            'product fields do not match' => fn ($sheet) => $sheet->setCellValue('B3', 'Renamed on one row only'),
+        ];
+        foreach ($cases as $message => $edit) {
+            $this->exportWorkbook([$product->id], $edit);
+            $this->assertImportFails($message);
+            $this->assertSame($before, $this->snapshot(), $message);
+        }
+    }
+
+    public function test_existing_duplicate_variant_names_can_still_be_edited(): void
+    {
+        $product = $this->createPhone();
+        $product->variants()->update(['name' => 'Same']);
+        $this->exportWorkbook([$product->id], fn ($sheet) => $sheet->setCellValue('N2', 9));
+
+        $this->assertSame(1, $this->import()['variants_updated']);
+        $this->assertSame([9, 0], $product->variants()->orderBy('id')->pluck('stock')->all());
+    }
+
+    public function test_templates_without_id_columns_still_import(): void
+    {
+        $this->writeWorkbook([['OLD', 'Phone', 1, 0, 100, 25]], fn ($sheet) => $sheet->removeColumn('P', 2));
+
+        $this->assertSame(1, $this->import()['products']);
+    }
+
+    public function test_import_enforces_create_and_update_permissions_separately(): void
+    {
+        $product = $this->createPhone();
+        $this->exportWorkbook([$product->id], fn ($sheet) => $sheet->setCellValue('N2', 9));
+        $this->assertImportFails('permission to edit', canUpdate: false);
+        $this->assertSame(1, $this->import(canCreate: false)['variants_updated']);
+
+        $this->exportWorkbook([$product->id], fn ($sheet) => $sheet->setCellValue('Q2', null)->setCellValue('I2', 'New'));
+        $this->assertImportFails('permission to add', canCreate: false);
+    }
+
+    public function test_oversized_selection_is_not_exported(): void
+    {
+        $product = $this->createPhone();
+        DB::table('variants')->insert(array_map(fn ($i) => ['product_id' => $product->id, 'name' => "V{$i}", 'stock' => 0], range(1, 1999)));
+
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage('2,001 rows');
+        app(ProductSpreadsheetService::class)->downloadProducts([$product->id]);
+    }
+
+    public function test_bulk_action_downloads_only_the_selected_products(): void
+    {
+        Gate::before(fn () => true);
+        $product = $this->createPhone();
+        Product::create(['sku' => 'OTHER', 'name' => 'Other', 'brand_id' => 1, 'condition' => 0, 'minimum_buying_price' => 1, 'waste_price' => 1]);
+
+        $component = Livewire::test(ListProducts::class)
+            ->callTableBulkAction('export_products_for_edit', [$product])
+            ->assertFileDownloaded('products-bulk-edit-'.now()->format('Y-m-d').'.xlsx');
+
+        file_put_contents($this->workbookPath, base64_decode($component->effects['download']['content']));
+        $spreadsheet = IOFactory::load($this->workbookPath);
+        $sheet = $spreadsheet->getSheetByName('Products');
+        $this->assertSame(['PHONE', 'PHONE'], array_column($sheet->rangeToArray('A2:A'.$sheet->getHighestDataRow()), 0));
+        $spreadsheet->disconnectWorksheets();
+    }
+
+    public function test_bulk_action_is_hidden_without_update_permission(): void
+    {
+        Gate::before(fn ($user, $ability) => $ability !== 'update');
+        Livewire::test(ListProducts::class)
+            ->assertActionVisible('import_products')
+            ->assertTableBulkActionHidden('export_products_for_edit');
+    }
+
+    private function createPhone(): Product
+    {
+        $this->writeWorkbook([
+            ['PHONE', 'Phone', 1, 0, 100, 25, null, null, 'Black 128', 199.99, null, null, null, 2, 'Storage=128GB;Color=Black'],
+            ['PHONE', 'Phone', 1, 0, 100, 25, null, null, 'Blue 128', 220, null, null, null, 0, 'Storage=128GB;Color=Blue'],
+        ]);
+        $this->import();
+
+        return Product::where('sku', 'PHONE')->sole();
+    }
+
+    private function import(bool $canCreate = true, bool $canUpdate = true): array
+    {
+        return app(ProductSpreadsheetService::class)->import($this->workbookPath, $canCreate, $canUpdate);
+    }
+
+    private function assertImportFails(string $message, bool $canCreate = true, bool $canUpdate = true): void
+    {
+        try {
+            $this->import($canCreate, $canUpdate);
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString($message, implode(' ', $exception->errors()['file']));
+
+            return;
+        }
+        $this->fail("Import was accepted, expected: {$message}");
+    }
+
+    private function snapshot(): string
+    {
+        return json_encode(array_map(
+            fn ($table) => DB::table($table)->orderBy('id')->get(),
+            ['products', 'variants', 'features', 'feature_values', 'variant_features']
+        ));
+    }
+
+    private function attributes(int $variantId): array
+    {
+        return VariantFeature::with(['feature', 'featureValue'])->where('variant_id', $variantId)->orderBy('id')->get()
+            ->map(fn ($item) => $item->feature->name.'='.$item->featureValue->value)->all();
+    }
+
+    private function exportWorkbook(array $productIds, ?\Closure $edit = null): void
+    {
+        $this->saveWorkbook(app(ProductSpreadsheetService::class)->downloadProducts($productIds), $edit);
+    }
+
+    private function writeWorkbook(array $rows, ?\Closure $edit = null): void
+    {
+        $this->saveWorkbook(app(ProductSpreadsheetService::class)->downloadTemplate(), function ($sheet) use ($rows, $edit): void {
+            $sheet->fromArray($rows, null, 'A2', true);
+            $edit && $edit($sheet);
+        });
+    }
+
+    private function saveWorkbook(StreamedResponse $response, ?\Closure $edit): void
     {
         ob_start();
-        app(ProductSpreadsheetService::class)->downloadTemplate()->sendContent();
+        $response->sendContent();
         file_put_contents($this->workbookPath, ob_get_clean());
+        if (! $edit) {
+            return;
+        }
         $spreadsheet = IOFactory::load($this->workbookPath);
-        $spreadsheet->getSheetByName('Products')->fromArray($rows, null, 'A2');
+        $edit($spreadsheet->getSheetByName('Products'));
         (new Xlsx($spreadsheet))->save($this->workbookPath);
         $spreadsheet->disconnectWorksheets();
     }
