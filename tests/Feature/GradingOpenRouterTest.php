@@ -6,7 +6,7 @@ use App\Enums\Grading\BatchItemStatus;
 use App\Enums\Grading\ImageStatus;
 use App\Exceptions\Grading\LabellingFailedException;
 use App\Exceptions\Grading\LabellingRefusedException;
-use App\Filament\Resources\GradingImages\GradingImageResource;
+use App\Filament\Hub\Resources\GradingImages\GradingImageResource;
 use App\Jobs\LabelGradingImage;
 use App\Models\GradingBatch;
 use App\Models\GradingImage;
@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /** No test here may reach the real service: that would cost money. */
@@ -317,8 +318,8 @@ class GradingOpenRouterTest extends TestCase
         foreach (['ViewAny:GradingImage', 'View:GradingImage'] as $name) {
             Permission::findOrCreate($name, 'web');
         }
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
-        $this->actingAs(User::factory()->create()->givePermissionTo(['ViewAny:GradingImage', 'View:GradingImage']));
+        Filament::setCurrentPanel(Filament::getPanel('hub'));
+        $this->actingAs(User::factory()->create()->assignRole(Role::findOrCreate('editor', 'web'))->givePermissionTo(['ViewAny:GradingImage', 'View:GradingImage']));
         Http::fake();
 
         $this->get(GradingImageResource::getUrl())->assertOk()->assertDontSee('Paid labelling is on');

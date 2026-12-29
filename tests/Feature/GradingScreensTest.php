@@ -4,10 +4,10 @@ namespace Tests\Feature;
 
 use App\Enums\Grading\DatasetSplit;
 use App\Enums\Grading\ImageStatus;
-use App\Filament\Resources\GradingBatches\GradingBatchResource;
-use App\Filament\Resources\GradingBatches\Pages\ListGradingBatches;
-use App\Filament\Resources\GradingImages\GradingImageResource;
-use App\Filament\Resources\GradingImages\Pages\ListGradingImages;
+use App\Filament\Hub\Resources\GradingBatches\GradingBatchResource;
+use App\Filament\Hub\Resources\GradingBatches\Pages\ListGradingBatches;
+use App\Filament\Hub\Resources\GradingImages\GradingImageResource;
+use App\Filament\Hub\Resources\GradingImages\Pages\ListGradingImages;
 use App\Models\Annotation;
 use App\Models\AnnotationSet;
 use App\Models\GradingBatch;
@@ -36,7 +36,7 @@ class GradingScreensTest extends TestCase
         Queue::fake();
         Storage::fake('grading');
         Storage::fake('grading_derived');
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setCurrentPanel(Filament::getPanel('hub'));
 
         foreach (['GradingImage', 'GradingBatch'] as $subject) {
             foreach (['ViewAny', 'View', 'Create', 'Update'] as $prefix) {
@@ -294,7 +294,7 @@ class GradingScreensTest extends TestCase
 
     private function photoUrl(GradingImage $image): string
     {
-        return route('filament.admin.grading.photo', $image);
+        return route('filament.hub.grading.photo', $image);
     }
 
     private function user(?string $role): User

@@ -1,9 +1,9 @@
 <?php
 
-namespace App\Filament\Resources\GradingImages;
+namespace App\Filament\Hub\Resources\GradingImages;
 
-use App\Filament\Resources\GradingImages\Pages\ListGradingImages;
-use App\Filament\Resources\GradingImages\Tables\GradingImagesTable;
+use App\Filament\Hub\Resources\GradingImages\Pages\ListGradingImages;
+use App\Filament\Hub\Resources\GradingImages\Tables\GradingImagesTable;
 use App\Models\GradingImage;
 use App\Services\Grading\Contracts\DamageLabeler;
 use App\Services\Grading\LabelerSpending;

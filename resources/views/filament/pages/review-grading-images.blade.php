@@ -202,7 +202,7 @@
                         <div class="gl-layer" x-bind:style="`transform: translate(${x}px, ${y}px) scale(${zoom})`">
                             <img
                                 x-ref="photo"
-                                src="{{ route('filament.admin.grading.photo', $image) }}"
+                                src="{{ route('filament.hub.grading.photo', $image) }}"
                                 alt="{{ $image->device_model }}, {{ $image->angle }}"
                                 draggable="false"
                                 x-on:load="loaded = true"

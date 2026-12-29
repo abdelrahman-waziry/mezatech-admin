@@ -194,6 +194,7 @@ return [
         'prefix' => 'view',
         'exclude' => [
             \Filament\Pages\Dashboard::class,
+            \App\Filament\Hub\Pages\Home::class,
         ],
     ],
 
@@ -241,10 +242,11 @@ return [
     |
     */
 
+    // All panels, because saving a role keeps only the permissions its form shows.
     'discovery' => [
-        'discover_all_resources' => false,
-        'discover_all_widgets' => false,
-        'discover_all_pages' => false,
+        'discover_all_resources' => true,
+        'discover_all_widgets' => true,
+        'discover_all_pages' => true,
     ],
 
     /*

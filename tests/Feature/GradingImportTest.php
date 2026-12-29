@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class GradingImportTest extends TestCase
@@ -224,13 +225,13 @@ class GradingImportTest extends TestCase
     {
         Permission::findOrCreate('View:GradingImage', 'web');
         $photo = $this->photo(1000, 500);
-        $url = fn (array $query): string => route('filament.admin.grading.photo', ['image' => $photo, ...$query]);
+        $url = fn (array $query): string => route('filament.hub.grading.photo', ['image' => $photo, ...$query]);
 
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->create()->assignRole(Role::findOrCreate('editor', 'web')));
         $this->get($url(['size' => 'thumb']))->assertForbidden();
         $this->assertSame([], Storage::disk('grading_derived')->allFiles());
 
-        $this->actingAs(User::factory()->create()->givePermissionTo('View:GradingImage'));
+        $this->actingAs(User::factory()->create()->assignRole(Role::findOrCreate('editor', 'web'))->givePermissionTo('View:GradingImage'));
         $this->get($url(['size' => 'thumb']))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         $this->get($url([]))->assertOk();
         $this->get($url(['size' => 'original']))->assertNotFound();

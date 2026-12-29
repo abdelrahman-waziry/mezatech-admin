@@ -6,7 +6,7 @@ use App\Enums\Grading\AnnotationSource;
 use App\Enums\Grading\ImageStatus;
 use App\Enums\Grading\ReviewOutcome;
 use App\Exceptions\Grading\ReviewConflictException;
-use App\Filament\Pages\ReviewGradingImages;
+use App\Filament\Hub\Pages\ReviewGradingImages;
 use App\Models\Annotation;
 use App\Models\AnnotationSet;
 use App\Models\GradingImage;
@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class GradingReviewTest extends TestCase
@@ -289,7 +290,7 @@ class GradingReviewTest extends TestCase
 
         $this->get(ReviewGradingImages::getUrl())
             ->assertOk()
-            ->assertSee(route('filament.admin.grading.photo', $photo))
+            ->assertSee(route('filament.hub.grading.photo', $photo))
             ->assertSee('Dent')
             ->assertSee('43% sure')
             ->assertSee('1 photo left to review')
@@ -364,11 +365,11 @@ class GradingReviewTest extends TestCase
     public function test_the_page_needs_both_permissions_for_every_action(): void
     {
         $photo = $this->photo([0.1]);
-        $this->signIn(User::factory()->create());
+        $this->signIn($this->hubUser());
         $this->get(ReviewGradingImages::getUrl())->assertForbidden();
-        $this->signIn(User::factory()->create()->givePermissionTo('View:ReviewGradingImages'));
+        $this->signIn($this->hubUser()->givePermissionTo('View:ReviewGradingImages'));
         $this->get(ReviewGradingImages::getUrl())->assertForbidden();
-        $this->signIn(User::factory()->create()->givePermissionTo('Update:GradingImage'));
+        $this->signIn($this->hubUser()->givePermissionTo('Update:GradingImage'));
         $this->get(ReviewGradingImages::getUrl())->assertForbidden();
 
         foreach ([['approve', $photo->id, []], ['missedDamage', $photo->id, []], ['skip', $photo->id, 'blurry'], ['undo'], ['loadNext']] as $call) {
@@ -409,12 +410,17 @@ class GradingReviewTest extends TestCase
             Permission::findOrCreate($name, 'web');
         }
 
-        return User::factory()->create()->givePermissionTo(['View:ReviewGradingImages', 'Update:GradingImage', 'View:GradingImage']);
+        return $this->hubUser()->givePermissionTo(['View:ReviewGradingImages', 'Update:GradingImage', 'View:GradingImage']);
+    }
+
+    private function hubUser(): User
+    {
+        return User::factory()->create()->assignRole(Role::findOrCreate('editor', 'web'));
     }
 
     private function signIn(User $user): void
     {
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setCurrentPanel(Filament::getPanel('hub'));
         $this->actingAs($user);
     }
 }

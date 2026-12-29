@@ -38,7 +38,7 @@
         <div class="glp-layer" x-bind:class="{ 'glp-off': ! visible || ! loaded }">
             <img
                 x-ref="photo"
-                src="{{ route('filament.admin.grading.photo', ['image' => $image, 'size' => 'review']) }}"
+                src="{{ route('filament.hub.grading.photo', ['image' => $image, 'size' => 'review']) }}"
                 alt="{{ $image->device_model }}, {{ $image->angle }}"
                 x-on:load="loaded = true"
                 x-on:error="broken = true"

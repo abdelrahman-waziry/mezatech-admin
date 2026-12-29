@@ -2,7 +2,6 @@
 
 namespace App\Providers\Filament;
 
-use App\Http\Controllers\Grading\GradingImageController;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -18,7 +17,6 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
-use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -57,21 +55,17 @@ class AdminPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
                 \App\Http\Middleware\AuditFilamentActivity::class,
             ])
-            ->authenticatedRoutes(function (): void {
-                // One request per thumbnail, so these are kept out of the page view log.
-                Route::get('/cosmetic-grading/photos/{image}/file', GradingImageController::class)
-                    ->name('grading.photo')
-                    ->withoutMiddleware(\App\Http\Middleware\AuditFilamentActivity::class);
-            })
             ->authMiddleware([
                 Authenticate::class,
             ])
             ->plugins([
                 \BezhanSalleh\FilamentShield\FilamentShieldPlugin::make(),
             ])
+            ->navigationItems([
+                HubPanelProvider::linkTo('hub', 'Data Hub', 'heroicon-o-circle-stack'),
+            ])
             ->navigationGroups([
                 'Trade-in',
-                'Cosmetic Grading',
                 'Pricing Management',
                 'FixTech Pricing',
                 'FixTech Configuration',

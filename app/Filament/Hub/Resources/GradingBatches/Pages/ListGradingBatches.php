@@ -1,9 +1,9 @@
 <?php
 
-namespace App\Filament\Resources\GradingBatches\Pages;
+namespace App\Filament\Hub\Resources\GradingBatches\Pages;
 
-use App\Filament\Resources\GradingBatches\GradingBatchResource;
-use App\Filament\Resources\GradingImages\GradingImageResource;
+use App\Filament\Hub\Resources\GradingBatches\GradingBatchResource;
+use App\Filament\Hub\Resources\GradingImages\GradingImageResource;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Schema;
 

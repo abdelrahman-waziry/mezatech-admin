@@ -17,9 +17,21 @@ class User extends Authenticatable implements FilamentUser
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable, HasRoles, HasApiTokens;
 
+    /** Works in the Data Hub only, never in the admin. */
+    public const PRICE_COLLECTOR = 'price_collector';
+
+    private const HUB_ROLES = ['super_admin', 'editor', self::PRICE_COLLECTOR];
+
     public function canAccessPanel(Panel $panel): bool
     {
-        return true;
+        if ($panel->getId() === 'hub') {
+            return $this->hasAnyRole(self::HUB_ROLES);
+        }
+
+        // Someone who also has another role keeps the admin.
+        $roles = $this->getRoleNames();
+
+        return $roles->isEmpty() || $roles->contains(fn (string $role): bool => $role !== self::PRICE_COLLECTOR);
     }
 
     /**

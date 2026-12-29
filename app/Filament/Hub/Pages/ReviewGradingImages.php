@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Pages;
+namespace App\Filament\Hub\Pages;
 
 use App\Exceptions\Grading\ReviewConflictException;
 use App\Models\GradingImage;

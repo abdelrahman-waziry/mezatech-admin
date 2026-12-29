@@ -1,9 +1,9 @@
 <?php
 
-namespace App\Filament\Resources\GradingBatches;
+namespace App\Filament\Hub\Resources\GradingBatches;
 
-use App\Filament\Resources\GradingBatches\Pages\ListGradingBatches;
-use App\Filament\Resources\GradingBatches\Tables\GradingBatchesTable;
+use App\Filament\Hub\Resources\GradingBatches\Pages\ListGradingBatches;
+use App\Filament\Hub\Resources\GradingBatches\Tables\GradingBatchesTable;
 use App\Models\GradingBatch;
 use BackedEnum;
 use Filament\Resources\Resource;

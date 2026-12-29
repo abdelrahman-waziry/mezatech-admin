@@ -11,6 +11,7 @@ use App\Http\Controllers\Vendor\CredentialController;
 use App\Http\Controllers\Vendor\DashboardController;
 use App\Http\Middleware\EnsureVendorIsActive;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -25,6 +26,13 @@ Route::get('/health', function () {
 Route::get('/docs', function () {
     return view('swagger');
 });
+
+// Cosmetic Grading moved from the admin to the Data Hub. Old links keep working.
+Route::get('/admin/cosmetic-grading/{path}', function (Request $request, string $path) {
+    $query = $request->getQueryString();
+
+    return redirect('/hub/cosmetic-grading/'.$path.($query === null ? '' : '?'.$query));
+})->where('path', '(photos|review|batches)(/.*)?');
 
 Route::middleware('guest:vendor')->group(function () {
     Route::get('/register-vendor', [RegisteredVendorController::class, 'create'])->name('vendor.register');

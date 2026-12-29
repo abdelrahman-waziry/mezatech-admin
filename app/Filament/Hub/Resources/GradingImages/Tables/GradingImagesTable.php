@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Filament\Resources\GradingImages\Tables;
+namespace App\Filament\Hub\Resources\GradingImages\Tables;
 
 use App\Enums\Grading\DatasetSplit;
 use App\Enums\Grading\ImageStatus;
-use App\Filament\Resources\GradingImages\Pages\ListGradingImages;
+use App\Filament\Hub\Resources\GradingImages\Pages\ListGradingImages;
 use App\Models\GradingBatch;
 use App\Models\GradingImage;
 use App\Services\Grading\FakeDamageLabeler;
@@ -34,7 +34,7 @@ class GradingImagesTable
             ->columns([
                 Stack::make([
                     ImageColumn::make('photo')
-                        ->state(fn (GradingImage $record): string => route('filament.admin.grading.photo', ['image' => $record, 'size' => 'thumb']))
+                        ->state(fn (GradingImage $record): string => route('filament.hub.grading.photo', ['image' => $record, 'size' => 'thumb']))
                         ->imageWidth('100%')
                         ->imageHeight('12rem')
                         ->extraImgAttributes(fn (GradingImage $record): array => [

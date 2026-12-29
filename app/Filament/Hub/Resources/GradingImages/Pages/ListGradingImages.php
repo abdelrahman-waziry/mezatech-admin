@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Filament\Resources\GradingImages\Pages;
+namespace App\Filament\Hub\Resources\GradingImages\Pages;
 
 use App\Enums\Grading\ImageStatus;
-use App\Filament\Resources\GradingBatches\GradingBatchResource;
-use App\Filament\Resources\GradingImages\GradingImageResource;
+use App\Filament\Hub\Resources\GradingBatches\GradingBatchResource;
+use App\Filament\Hub\Resources\GradingImages\GradingImageResource;
 use App\Models\GradingBatch;
 use App\Models\GradingImage;
 use App\Services\Grading\BalancedPicker;

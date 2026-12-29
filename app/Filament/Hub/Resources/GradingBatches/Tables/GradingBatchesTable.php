@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Filament\Resources\GradingBatches\Tables;
+namespace App\Filament\Hub\Resources\GradingBatches\Tables;
 
 use App\Enums\Grading\BatchItemStatus;
 use App\Enums\Grading\BatchStatus;
-use App\Filament\Resources\GradingImages\GradingImageResource;
+use App\Filament\Hub\Resources\GradingImages\GradingImageResource;
 use App\Models\GradingBatch;
 use App\Services\Grading\LabelingService;
 use Filament\Actions\Action;
