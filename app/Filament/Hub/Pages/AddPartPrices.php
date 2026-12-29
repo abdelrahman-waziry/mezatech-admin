@@ -59,7 +59,7 @@ class AddPartPrices extends Page
         $visit = session(self::VISIT, []);
 
         $this->form->fill([
-            'source' => PriceSource::active()->whereKey($visit['source'] ?? 0)->value('id'),
+            'source' => PriceSource::active()->manual()->whereKey($visit['source'] ?? 0)->value('id'),
             'kind' => $visit['kind'] ?? PriceKind::QUOTED->value,
             'date' => PriceObservation::today()->toDateString(),
             'quality' => PartQuality::ORIGINAL->value,
@@ -71,9 +71,9 @@ class AddPartPrices extends Page
         return $schema->statePath('data')->components([
             Section::make('This visit')->compact()->collapsible()->columns(['md' => 2])->schema([
                 Select::make('source')->label('Shop or supplier')->required()->searchable()
-                    ->options(fn (): array => PriceSource::active()->orderBy('name')->pluck('name', 'id')->all()),
+                    ->options(fn (): array => PriceSource::active()->manual()->orderBy('name')->pluck('name', 'id')->all()),
                 DatePicker::make('date')->required()->maxDate(fn (): Carbon => PriceObservation::today())->minDate(fn (): Carbon => PriceObservation::today()->subYear()),
-                ToggleButtons::make('kind')->label('Price type')->options(PriceKind::class)->inline()->required()
+                ToggleButtons::make('kind')->label('Price type')->options(PriceKind::manual())->inline()->required()
                     ->helperText('Quoted: what they asked. Paid: what you really paid.'),
                 FileUpload::make('receipt')->label('Receipt photo (optional)')->image()->storeFiles(false)->maxSize(10240)
                     ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
@@ -111,7 +111,7 @@ class AddPartPrices extends Page
             MarketItem::sellableParts()->with('product')->where('product_id', $data['product'])->findOrFail($data['part']),
             $this->enum(PartQuality::class, $data['quality']),
             (float) $data['amount'],
-            PriceSource::active()->findOrFail($data['source']),
+            PriceSource::active()->manual()->findOrFail($data['source']),
             $this->enum(PriceKind::class, $data['kind']),
             Carbon::parse($data['date']),
             auth()->user(),

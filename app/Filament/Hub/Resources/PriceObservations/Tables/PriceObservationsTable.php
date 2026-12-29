@@ -3,6 +3,7 @@
 namespace App\Filament\Hub\Resources\PriceObservations\Tables;
 
 use App\Enums\Prices\PartQuality;
+use App\Enums\Prices\PriceKind;
 use App\Models\MarketItem;
 use App\Models\PriceObservation;
 use Filament\Actions\Action;
@@ -39,7 +40,7 @@ class PriceObservationsTable
                 TextColumn::make('source.name')->label('Shop or supplier')->searchable(),
                 TextColumn::make('kind'),
                 TextColumn::make('observed_on')->label('Date')->date()->sortable(),
-                TextColumn::make('enteredBy.name')->label('Added by')->placeholder('Deleted user')->toggleable(),
+                TextColumn::make('enteredBy.name')->label('Added by')->placeholder(fn (PriceObservation $record): string => $record->kind === PriceKind::LISTED ? 'Online sync' : 'Deleted user')->toggleable(),
                 TextColumn::make('note')->wrap()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([

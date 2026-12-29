@@ -6,6 +6,7 @@ use App\Enums\Prices\PartQuality;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** One thing with a market price: a part of a device, in one quality. */
@@ -54,6 +55,11 @@ class MarketItem extends Model
     public function observations(): HasMany
     {
         return $this->hasMany(PriceObservation::class);
+    }
+
+    public function listings(): BelongsToMany
+    {
+        return $this->belongsToMany(SourceListing::class, 'source_listing_items');
     }
 
     public function label(): string

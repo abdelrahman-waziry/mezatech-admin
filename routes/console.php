@@ -10,3 +10,6 @@ Artisan::command('inspire', function () {
 
 // Schedule audit log pruning to run daily
 Schedule::command('audit:prune')->daily();
+
+// Early on Saturday, so new listings are ready to match when the week starts.
+Schedule::command('prices:sync')->weeklyOn(6, '4:00')->timezone('Africa/Cairo');

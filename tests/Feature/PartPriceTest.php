@@ -49,7 +49,7 @@ class PartPriceTest extends TestCase
         Storage::fake('price_receipts');
         Filament::setCurrentPanel(Filament::getPanel('hub'));
 
-        foreach (['PriceSource', 'PriceObservation'] as $subject) {
+        foreach (['PriceSource', 'PriceObservation', 'SourceListing', 'PriceSyncRun'] as $subject) {
             foreach (['ViewAny', 'View', 'Create', 'Update', 'Delete', 'ForceDelete'] as $prefix) {
                 Permission::create(['name' => "{$prefix}:{$subject}", 'guard_name' => 'web']);
             }

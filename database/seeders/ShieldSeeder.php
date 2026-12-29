@@ -14,6 +14,8 @@ class ShieldSeeder extends Seeder
     /** Only super_admin adds or changes shops and suppliers. */
     private const HUB_PRICES_EDITOR = [
         'ViewAny:PriceSource', 'View:PriceSource',
+        'ViewAny:SourceListing', 'View:SourceListing', 'Update:SourceListing',
+        'ViewAny:PriceSyncRun', 'View:PriceSyncRun',
         'ViewAny:PriceObservation', 'View:PriceObservation', 'Create:PriceObservation', 'Update:PriceObservation',
     ];
 
@@ -78,7 +80,7 @@ class ShieldSeeder extends Seeder
 
             // Data Hub prices: what suppliers charge is sensitive, so only the people who work with it.
             // Taken back from the others in case an earlier run or a person granted it.
-            if (Str::endsWith($name, [':PriceSource', ':PriceObservation'])) {
+            if (Str::endsWith($name, [':PriceSource', ':PriceObservation', ':SourceListing', ':PriceSyncRun'])) {
                 $viewerRole->revokePermissionTo($permission);
                 $analystRole->revokePermissionTo($permission);
 

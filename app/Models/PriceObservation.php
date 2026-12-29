@@ -11,6 +11,8 @@ use Illuminate\Support\Carbon;
 /** One price seen once. The price itself never changes: a wrong one is left out, and stays visible. */
 class PriceObservation extends Model
 {
+    public const TIMEZONE = 'Africa/Cairo';
+
     /** Written by PartPriceRecorder only. */
     protected $guarded = ['*'];
 
@@ -24,7 +26,7 @@ class PriceObservation extends Model
     /** The app runs on UTC, so just after midnight in Egypt its own date is still yesterday. */
     public static function today(): Carbon
     {
-        return today('Africa/Cairo');
+        return today(self::TIMEZONE);
     }
 
     /** Price collectors see their own prices. Editors see everyone's. */
@@ -40,9 +42,9 @@ class PriceObservation extends Model
         $query->whereNull('excluded_at');
     }
 
-    public function leaveOut(User $user, string $reason): void
+    public function leaveOut(?User $user, string $reason): void
     {
-        $this->forceFill(['excluded_at' => now(), 'excluded_by' => $user->id, 'excluded_reason' => $reason])->save();
+        $this->forceFill(['excluded_at' => now(), 'excluded_by' => $user?->id, 'excluded_reason' => $reason])->save();
     }
 
     public function putBack(): void

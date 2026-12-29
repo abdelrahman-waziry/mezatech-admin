@@ -60,6 +60,35 @@ services:
     networks:
       - app-network
 
+  # Online part prices only. One at a time, so a website is never read twice at once.
+  prices-worker:
+    build: .
+    restart: unless-stopped
+    command: php artisan queue:work --queue=prices --timeout=60 --tries=3 --memory=256
+    environment:
+      APP_NAME: "${APP_NAME:-Laravel}"
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: "${APP_URL:?APP_URL is required}"
+      APP_KEY: "${APP_KEY:?APP_KEY is required}"
+      RUN_MIGRATIONS: "false"
+      QUEUE_CONNECTION: database
+      DB_QUEUE_RETRY_AFTER: 660
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: "${DB_DATABASE:?DB_DATABASE is required}"
+      DB_USERNAME: "${DB_USERNAME:?DB_USERNAME is required}"
+      DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
+      PRICE_BOT_CONTACT: "${PRICE_BOT_CONTACT:-}"
+    volumes:
+      - shared-storage:/var/www/html/storage
+    depends_on:
+      - db
+      - app
+    networks:
+      - app-network
+
   # Photo labelling only, so a big batch never delays the other jobs.
   grading-worker:
     build: .

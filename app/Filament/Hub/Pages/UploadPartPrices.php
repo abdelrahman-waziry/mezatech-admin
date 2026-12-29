@@ -95,9 +95,9 @@ class UploadPartPrices extends Page
         return $schema->statePath('data')->components([
             Section::make()->compact()->columns(['md' => 2])->schema([
                 Select::make('source')->label('Shop or supplier')->required()->searchable()
-                    ->options(fn (): array => PriceSource::active()->orderBy('name')->pluck('name', 'id')->all()),
+                    ->options(fn (): array => PriceSource::active()->manual()->orderBy('name')->pluck('name', 'id')->all()),
                 DatePicker::make('date')->required()->maxDate(fn (): Carbon => PriceObservation::today())->minDate(fn (): Carbon => PriceObservation::today()->subYear()),
-                ToggleButtons::make('kind')->label('Price type')->options(PriceKind::class)->inline()->required(),
+                ToggleButtons::make('kind')->label('Price type')->options(PriceKind::manual())->inline()->required(),
                 FileUpload::make('file')->label('Completed template')->required()->storeFiles(false)->maxSize(5120)
                     ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
                     ->afterStateUpdated(fn () => $this->forget()),
@@ -158,7 +158,7 @@ class UploadPartPrices extends Page
             return;
         }
 
-        $source = PriceSource::active()->findOrFail($data['source']);
+        $source = PriceSource::active()->manual()->findOrFail($data['source']);
         $kind = $data['kind'] instanceof PriceKind ? $data['kind'] : PriceKind::from($data['kind']);
         $upload = (string) Str::uuid();
         $saved = $recorder->recordMany($rows, $source, $kind, Carbon::parse($data['date']), auth()->user(), uploadId: $upload);

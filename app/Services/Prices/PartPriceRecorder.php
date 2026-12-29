@@ -10,6 +10,7 @@ use App\Models\PriceObservation;
 use App\Models\PriceSource;
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -34,11 +35,11 @@ class PartPriceRecorder
     /**
      * Saves all rows or none. Prices that were saved before are skipped.
      *
-     * @param  list<array{part: Part, quality: PartQuality, amount: float, note: ?string}>  $rows
+     * @param  list<array{part: Part, quality: PartQuality, amount: float, note: ?string, listing?: int}>  $rows
      * @return int how many were new
      */
     public function recordMany(
-        array $rows, PriceSource $source, PriceKind $kind, CarbonInterface $date, User $user,
+        array $rows, PriceSource $source, PriceKind $kind, CarbonInterface $date, ?User $user,
         ?string $receipt = null, ?string $uploadId = null,
     ): int {
         foreach ($rows as $row) {
@@ -60,10 +61,11 @@ class PartPriceRecorder
                     'currency' => $source->currency,
                     'kind' => $kind->value,
                     'observed_on' => $date->toDateString(),
-                    'entered_by' => $user->id,
+                    'entered_by' => $user?->id,
                     'receipt_path' => $receipt,
                     'note' => $row['note'],
                     'upload_id' => $uploadId,
+                    'source_listing_id' => $row['listing'] ?? null,
                     'fingerprint' => $this->fingerprint($itemId, $source, $row['amount'], $kind, $date),
                     'created_at' => $now,
                     'updated_at' => $now,
@@ -78,7 +80,19 @@ class PartPriceRecorder
     }
 
     /**
-     * @param  list<array{part: Part, quality: PartQuality, amount: float, note: ?string}>  $rows
+     * @param  Collection<int, Part>  $parts
+     * @return list<int>
+     */
+    public function itemIds(Collection $parts, PartQuality $quality): array
+    {
+        $rows = $parts->map(fn (Part $part): array => ['part' => $part, 'quality' => $quality])->values()->all();
+        $items = $this->items($rows);
+
+        return array_map(fn (array $row): int => $items[$row['part']->id.'|'.$quality->value], $rows);
+    }
+
+    /**
+     * @param  list<array{part: Part, quality: PartQuality}>  $rows
      * @return array<string, int> market item ids by "part|quality"
      */
     private function items(array $rows): array
