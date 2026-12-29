@@ -51,6 +51,18 @@ class ShieldSeeder extends Seeder
                 continue;
             }
 
+            // Cosmetic Grading: photos may show IMEIs or personal screens, so editors only.
+            // Taken back from the others in case an earlier run or a person granted it.
+            if (Str::contains($lowerName, 'grading')) {
+                $viewerRole->revokePermissionTo($permission);
+                $analystRole->revokePermissionTo($permission);
+
+                if (Str::startsWith($lowerName, ['view', 'create', 'update'])) {
+                    $editorRole->givePermissionTo($permission);
+                }
+                continue;
+            }
+
             // 3. Business Resources (Products, Brands, etc.)
             
             // View Access (View:Product, ViewAny:Product)

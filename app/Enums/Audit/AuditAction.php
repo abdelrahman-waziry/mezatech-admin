@@ -58,6 +58,8 @@ enum AuditAction: string
     case REPLACE_FILE = 'replace_file';
     case EXPORT_FILE = 'export_file';
     case IMPORT_FILE = 'import_file';
+    case SEND_GRADING_BATCH = 'send_grading_batch';
+    case RETRY_GRADING_BATCH = 'retry_grading_batch';
 
     // API Activity
     case API_REQUEST = 'api_request';
@@ -121,6 +123,8 @@ enum AuditAction: string
             self::REPLACE_FILE => 'Replace File',
             self::EXPORT_FILE => 'Export File',
             self::IMPORT_FILE => 'Import File',
+            self::SEND_GRADING_BATCH => 'Send Photos For Labelling',
+            self::RETRY_GRADING_BATCH => 'Retry Failed Labelling',
             self::API_REQUEST => 'API Request',
             self::UNAUTHORIZED_ACCESS => 'Unauthorized Access',
             self::PRIVILEGE_ESCALATION => 'Privilege Escalation',
@@ -163,7 +167,8 @@ enum AuditAction: string
 
             self::UPLOAD_FILE, self::DOWNLOAD_FILE, self::DELETE_FILE,
             self::REPLACE_FILE, self::EXPORT_FILE,
-            self::IMPORT_FILE => AuditCategory::FILE_OPERATIONS,
+            self::IMPORT_FILE, self::SEND_GRADING_BATCH,
+            self::RETRY_GRADING_BATCH => AuditCategory::FILE_OPERATIONS,
 
             self::API_REQUEST => AuditCategory::API_ACTIVITY,
 
