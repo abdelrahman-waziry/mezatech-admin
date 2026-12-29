@@ -73,7 +73,7 @@ final class DiagnosticImage
         return new self(self::encode($image, $type), self::EXTENSIONS[$type]);
     }
 
-    private static function orientation(string $bytes): int
+    public static function orientation(string $bytes): int
     {
         if (! function_exists('exif_read_data')) {
             return 1;
@@ -88,7 +88,7 @@ final class DiagnosticImage
         return (int) ($exif['Orientation'] ?? 1);
     }
 
-    private static function applyOrientation(GdImage $image, int $orientation): GdImage
+    public static function applyOrientation(GdImage $image, int $orientation): GdImage
     {
         // imagerotate() turns counter-clockwise.
         $angle = match ($orientation) {

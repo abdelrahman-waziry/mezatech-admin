@@ -18,6 +18,14 @@ services:
       DB_DATABASE: "${DB_DATABASE:?DB_DATABASE is required}"
       DB_USERNAME: "${DB_USERNAME:?DB_USERNAME is required}"
       DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
+      GRADING_R2_ACCESS_KEY_ID: "${GRADING_R2_ACCESS_KEY_ID:-}"
+      GRADING_R2_SECRET_ACCESS_KEY: "${GRADING_R2_SECRET_ACCESS_KEY:-}"
+      GRADING_R2_BUCKET: "${GRADING_R2_BUCKET:-}"
+      GRADING_R2_ENDPOINT: "${GRADING_R2_ENDPOINT:-}"
+      GRADING_R2_PREFIX: "${GRADING_R2_PREFIX:-}"
+      GRADING_LABELER: "${GRADING_LABELER:-fake}"
+      OPENROUTER_MODEL: "${OPENROUTER_MODEL:-}"
+      OPENROUTER_DAILY_LIMIT_USD: "${OPENROUTER_DAILY_LIMIT_USD:-5}"
     volumes:
       - shared-storage:/var/www/html/storage
     depends_on:
@@ -44,6 +52,43 @@ services:
       DB_DATABASE: "${DB_DATABASE:?DB_DATABASE is required}"
       DB_USERNAME: "${DB_USERNAME:?DB_USERNAME is required}"
       DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
+    volumes:
+      - shared-storage:/var/www/html/storage
+    depends_on:
+      - db
+      - app
+    networks:
+      - app-network
+
+  # Photo labelling only, so a big batch never delays the other jobs.
+  grading-worker:
+    build: .
+    restart: unless-stopped
+    command: php -d memory_limit=512M artisan queue:work --queue=grading --timeout=60 --tries=3 --memory=512
+    environment:
+      APP_NAME: "${APP_NAME:-Laravel}"
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: "${APP_URL:?APP_URL is required}"
+      APP_KEY: "${APP_KEY:?APP_KEY is required}"
+      RUN_MIGRATIONS: "false"
+      QUEUE_CONNECTION: database
+      DB_QUEUE_RETRY_AFTER: 660
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: "${DB_DATABASE:?DB_DATABASE is required}"
+      DB_USERNAME: "${DB_USERNAME:?DB_USERNAME is required}"
+      DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
+      GRADING_R2_ACCESS_KEY_ID: "${GRADING_R2_ACCESS_KEY_ID:-}"
+      GRADING_R2_SECRET_ACCESS_KEY: "${GRADING_R2_SECRET_ACCESS_KEY:-}"
+      GRADING_R2_BUCKET: "${GRADING_R2_BUCKET:-}"
+      GRADING_R2_ENDPOINT: "${GRADING_R2_ENDPOINT:-}"
+      GRADING_R2_PREFIX: "${GRADING_R2_PREFIX:-}"
+      GRADING_LABELER: "${GRADING_LABELER:-fake}"
+      OPENROUTER_MODEL: "${OPENROUTER_MODEL:-}"
+      OPENROUTER_DAILY_LIMIT_USD: "${OPENROUTER_DAILY_LIMIT_USD:-5}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
     volumes:
       - shared-storage:/var/www/html/storage
     depends_on:
