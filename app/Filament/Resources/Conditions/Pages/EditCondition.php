@@ -2,8 +2,8 @@
 
 namespace App\Filament\Resources\Conditions\Pages;
 
+use App\Filament\Actions\DeleteCatalogueRecord;
 use App\Filament\Resources\Conditions\ConditionResource;
-use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -14,7 +14,7 @@ class EditCondition extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make(),
+            DeleteCatalogueRecord::make(),
         ];
     }
 

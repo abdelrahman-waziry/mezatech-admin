@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Conditions\Tables;
 
+use App\Filament\Actions\DeleteCatalogueRecord;
 use Filament\Actions\Action;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -34,40 +35,7 @@ class ConditionsTable
                     ->label('Edit')
                     ->icon('heroicon-o-pencil')
                     ->url(fn ($record) => ConditionResource::getUrl('edit', ['record' => $record['id']])),
-                Action::make('delete')
-                    ->label('Delete')
-                    ->icon('heroicon-o-trash')
-                    ->color('danger')
-                    ->requiresConfirmation()
-                    ->action(function ($record) {
-                        try {
-                            // Conditions don't seem to have a dedicated service, so we'll use a generic approach
-                            $token = app(\App\Services\ApiTokenService::class)->getToken();
-                            $response = \Illuminate\Support\Facades\Http::withHeaders([
-                                'Authorization' => 'Bearer ' . $token,
-                                'Accept' => 'application/json',
-                            ])->delete('https://bestrepairegypt.com/v1/conditions/' . $record['id']);
-
-                            if ($response->successful()) {
-                                \Filament\Notifications\Notification::make()
-                                    ->success()
-                                    ->title('Condition Deleted')
-                                    ->body('Condition has been deleted successfully via the API.')
-                                    ->send();
-
-                                // Refresh the table
-                                return redirect(request()->header('Referer'));
-                            } else {
-                                throw new \Exception('API returned status ' . $response->status());
-                            }
-                        } catch (\Exception $e) {
-                            \Filament\Notifications\Notification::make()
-                                ->danger()
-                                ->title('Error Deleting Condition')
-                                ->body($e->getMessage())
-                                ->send();
-                        }
-                    }),
+                DeleteCatalogueRecord::make(),
             ])
 ;
     }
