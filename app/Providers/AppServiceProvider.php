@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Services\Grading\Contracts\DamageLabeler;
+use App\Services\Grading\FakeDamageLabeler;
+use App\Services\Grading\OpenRouterDamageLabeler;
 use App\Support\VendorContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -17,7 +20,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Only the exact name turns on paid labelling. Anything else is the fake one.
+        $this->app->bind(DamageLabeler::class, fn ($app): DamageLabeler => config('grading.labeler') === OpenRouterDamageLabeler::PROVIDER
+            ? $app->make(OpenRouterDamageLabeler::class, ['model' => (string) config('grading.openrouter.model')])
+            : $app->make(FakeDamageLabeler::class));
     }
 
     /**
