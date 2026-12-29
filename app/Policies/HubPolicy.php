@@ -7,12 +7,12 @@ namespace App\Policies;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
 /**
- * Refuses everything the grading screens do not offer. Filament allows an
+ * Refuses everything the Data Hub screens do not offer. Filament allows an
  * action when its policy method is missing, so each one is spelled out here.
  *
  * Run shield:generate with --ignore-existing-policies, or it replaces these files.
  */
-abstract class GradingPolicy
+abstract class HubPolicy
 {
     public function create(AuthUser $authUser): bool
     {

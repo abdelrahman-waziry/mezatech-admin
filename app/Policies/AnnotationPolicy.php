@@ -7,7 +7,7 @@ namespace App\Policies;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
 /** Marks follow the access of the photo they belong to. */
-class AnnotationPolicy extends GradingPolicy
+class AnnotationPolicy extends HubPolicy
 {
     public function viewAny(AuthUser $authUser): bool
     {

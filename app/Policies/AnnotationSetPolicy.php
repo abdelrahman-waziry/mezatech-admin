@@ -7,7 +7,7 @@ namespace App\Policies;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
 /** Labels follow the access of the photo they belong to. New versions are added, never edited. */
-class AnnotationSetPolicy extends GradingPolicy
+class AnnotationSetPolicy extends HubPolicy
 {
     public function viewAny(AuthUser $authUser): bool
     {

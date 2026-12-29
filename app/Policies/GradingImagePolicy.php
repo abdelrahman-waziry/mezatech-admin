@@ -7,7 +7,7 @@ namespace App\Policies;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
 /** Photos come from the import command. Updating one means labelling or reviewing it. */
-class GradingImagePolicy extends GradingPolicy
+class GradingImagePolicy extends HubPolicy
 {
     public function viewAny(AuthUser $authUser): bool
     {

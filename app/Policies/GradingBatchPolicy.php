@@ -7,7 +7,7 @@ namespace App\Policies;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
 /** Creating a batch sends photos for labelling. Updating one means retrying it. */
-class GradingBatchPolicy extends GradingPolicy
+class GradingBatchPolicy extends HubPolicy
 {
     public function viewAny(AuthUser $authUser): bool
     {
