@@ -3,9 +3,11 @@
 namespace App\Filament\Resources\Variants\Pages;
 
 use App\Filament\Resources\Variants\VariantResource;
+use App\Models\Variant;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\DB;
 
 class CreateVariant extends CreateRecord
 {
@@ -30,20 +32,15 @@ class CreateVariant extends CreateRecord
         $this->validate();
 
         try {
-            $data = $this->form->getState();
-
-            \Illuminate\Support\Facades\Log::info('CreateVariant: Form data', [
-                'form_data' => $data
-            ]);
-
-            // Create new Variant instance and save via API
-            $variant = new \App\Models\Variant($data);
-            $variant->save();
+            DB::transaction(function (): void {
+                $variant = Variant::create($this->form->getState());
+                $this->form->model($variant)->saveRelationships();
+            });
 
             Notification::make()
                 ->success()
                 ->title('Variant Created')
-                ->body('Variant has been created successfully via the API.')
+                ->body('Variant has been created successfully.')
                 ->send();
 
             $this->redirect($this->getRedirectUrl());

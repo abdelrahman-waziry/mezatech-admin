@@ -10,6 +10,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class EditVariant extends EditRecord
@@ -164,9 +165,8 @@ class EditVariant extends EditRecord
         $this->validate();
 
         try {
-            $data = $this->form->getState();
-
-            $this->record->update($data);
+            // Reading the form state also saves the variant's features.
+            DB::transaction(fn () => $this->record->update($this->form->getState()));
 
             // Clear the session product_id since we're done editing
             $productId = session('variant_edit_product_id');

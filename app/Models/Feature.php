@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Services\ApiTokenService;
 use App\Services\FeatureService;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -33,6 +34,11 @@ class Feature extends Model
         'id' => 'integer',
         'product_id' => 'integer',
     ];
+
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
+    }
 
     public function values(): HasMany
     {

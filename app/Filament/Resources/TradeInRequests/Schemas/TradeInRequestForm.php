@@ -126,11 +126,10 @@ class TradeInRequestForm
                 return [];
             }
 
-            $parts = \App\Models\Part::all();
+            $selectedOptions = $record->selected_options ?? [];
+            $parts = \App\Models\Part::query()->findMany(array_keys($selectedOptions));
             $conditions = \App\Models\Condition::all();
 
-            $report = [];
-            // Fallback: If Part model fails to return parts (e.g. Sushi issue), try direct API call
             $partsMap = [];
             foreach ($parts as $p) {
                 $partsMap[$p->id] = [
@@ -139,45 +138,9 @@ class TradeInRequestForm
                 ];
             }
 
-            // If we have selected options but no matching parts found, try fetching directly
-            $missingParts = false;
-            foreach (array_keys($record->selected_options) as $partId) {
-                if (!isset($partsMap[$partId])) {
-                    $missingParts = true;
-                    break;
-                }
-            }
-
-            if ($missingParts) {
-                 try {
-                    $partsResponse = \Illuminate\Support\Facades\Http::withHeaders([
-                        'Authorization' => 'Bearer ' . $token,
-                        'Accept' => 'application/json',
-                    ])->timeout(5)->get('https://bestrepairegypt.com/v1/parts', ['productId' => $productId]);
-                    
-                    if ($partsResponse->successful()) {
-                        $partsData = $partsResponse->json();
-                        // Handle different response structures
-                        $rawParts = $partsData['parts'] ?? $partsData['data'] ?? $partsData['items'] ?? $partsData;
-                        if (is_array($rawParts)) {
-                            foreach ($rawParts as $rp) {
-                                if (isset($rp['id']) && isset($rp['name'])) {
-                                    $partsMap[$rp['id']] = [
-                                        'name' => $rp['name'],
-                                        'price' => $rp['price'] ?? 0,
-                                    ];
-                                }
-                            }
-                        }
-                    }
-                } catch (\Exception $e) {
-                    // Fail silently, use IDs
-                }
-            }
-
             $report = [];
             $index = 0;
-            foreach ($record->selected_options as $partId => $conditionId) {
+            foreach ($selectedOptions as $partId => $conditionId) {
                 $index++;
                 $partData = $partsMap[$partId] ?? ['name' => "Part #$partId", 'price' => 0];
                 $partName = $partData['name'];

@@ -2,23 +2,27 @@
 
 namespace App\Filament\Resources\Features\Tables;
 
+use App\Models\Feature;
 use App\Models\Product;
 use Filament\Actions\Action;
 use Filament\Tables;
 use Filament\Tables\Table;
 use App\Filament\Resources\Features\FeatureResource;
+use Illuminate\Database\Eloquent\Builder;
 
 class FeaturesTable
 {
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['product', 'values'])->withCount('values'))
             ->columns([
                 Tables\Columns\TextColumn::make('id')
                     ->label('ID')
                     ->sortable(),
-                Tables\Columns\TextColumn::make('product_name')
+                Tables\Columns\TextColumn::make('product.name')
                     ->label('Product')
+                    ->placeholder('No product')
                     ->searchable()
                     ->sortable()
                     ->badge()
@@ -32,13 +36,13 @@ class FeaturesTable
                     ->label('Values Count')
                     ->badge()
                     ->color('success')
-                    ->sortable()
-                    ->formatStateUsing(fn ($state) => $state ?? 0),
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('values_summary')
                     ->label('Values')
+                    ->state(fn (Feature $record): string => $record->values->pluck('value')->implode(', '))
                     ->wrap()
                     ->limit(50)
-                    ->tooltip(fn ($record) => $record->values_summary ?? 'No values')
+                    ->tooltip(fn (?string $state): string => $state ?: 'No values')
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('Created')
@@ -88,6 +92,6 @@ class FeaturesTable
                         }
                     }),
             ])
-            ->defaultSort('product_name', 'asc');
+            ->defaultSort('product.name', 'asc');
     }
 }

@@ -2,14 +2,13 @@
 
 namespace App\Filament\Resources\Variants\Schemas;
 
+use App\Models\Feature;
+use App\Models\FeatureValue;
 use App\Models\Product;
-use App\Services\ApiTokenService;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Schema;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Cache;
 
 class VariantForm
 {
@@ -38,6 +37,7 @@ class VariantForm
                 TextInput::make('stock')->numeric(),
 
                 Repeater::make('variant_features')
+                    ->relationship('variantFeatures')
                     ->label('Variant Features')
                     ->schema([
                         Select::make('feature_id')
@@ -63,62 +63,24 @@ class VariantForm
             ]);
     }
 
-    // --- Helper Methods (Cached & Safe) ---
-
-    protected static function getFeaturesMap($productId)
+    /** @return array<int, string> */
+    protected static function getFeaturesMap($productId): array
     {
-        if (!$productId) return [];
-        $features = self::fetchProductFeatures((int)$productId);
-        
-        $map = [];
-        foreach ($features as $f) {
-            if (isset($f['id']) && isset($f['name'])) {
-                $map[(int)$f['id']] = $f['name'];
-            }
-        }
-        return $map;
+        return $productId
+            ? Feature::query()->where('product_id', $productId)->orderBy('name')->pluck('name', 'id')->all()
+            : [];
     }
 
-    protected static function getFeatureValues($productId, $featureId)
+    /** @return array<int, string> */
+    protected static function getFeatureValues($productId, $featureId): array
     {
-        if (!$productId || !$featureId) return [];
-        $features = self::fetchProductFeatures((int)$productId);
-        
-        // Find the feature object by ID
-        $feature = collect($features)->firstWhere('id', (int)$featureId);
-        
-        if (!$feature || !is_array($feature['values'] ?? null)) return [];
-
-        $map = [];
-        foreach ($feature['values'] as $val) {
-            // Handle structure: ['id' => 1, 'value' => 'Red']
-            $id = $val['id'] ?? null;
-            $label = $val['value'] ?? $val['name'] ?? null;
-            
-            if ($id && $label) {
-                $map[(int)$id] = $label;
-            }
-        }
-        return $map;
-    }
-
-    protected static function fetchProductFeatures(int $productId): array
-    {
-        return Cache::remember("product_features_safe_{$productId}", 600, function () use ($productId) {
-            try {
-                $token = app(ApiTokenService::class)->getToken();
-                $response = Http::withHeaders([
-                    'Authorization' => 'Bearer ' . $token,
-                    'Accept' => 'application/json'
-                ])->timeout(5)->get("https://bestrepairegypt.com/v1/products/{$productId}");
-                
-                if (!$response->successful()) return [];
-                $json = $response->json();
-                
-                return $json['features'] ?? [];
-            } catch (\Exception $e) {
-                return [];
-            }
-        });
+        return $productId && $featureId
+            ? FeatureValue::query()
+                ->where('feature_id', $featureId)
+                ->whereRelation('feature', 'product_id', $productId)
+                ->orderBy('id')
+                ->pluck('value', 'id')
+                ->all()
+            : [];
     }
 }
