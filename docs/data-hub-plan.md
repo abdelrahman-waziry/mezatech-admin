@@ -71,6 +71,7 @@ All new. Existing tables are not changed.
 Notes:
 
 - The same price from the same source is not counted twice.
+- A part is matched by the part itself, not by its type number. The type labels in the code do not match the part names in the catalogue (type 24 is labelled "Wireless charging", but most of those parts are WiFi antennas).
 - Prices are kept as decimals with a currency. Everything is EGP at first.
 - `price1` to `price3` are not changed at first. Later they can follow the main price as a percentage, if you want.
 

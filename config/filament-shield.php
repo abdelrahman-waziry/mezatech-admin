@@ -195,6 +195,9 @@ return [
         'exclude' => [
             \Filament\Pages\Dashboard::class,
             \App\Filament\Hub\Pages\Home::class,
+            // These follow the PriceObservation permissions.
+            \App\Filament\Hub\Pages\AddPartPrices::class,
+            \App\Filament\Hub\Pages\UploadPartPrices::class,
         ],
     ],
 
@@ -215,6 +218,8 @@ return [
         'exclude' => [
             \Filament\Widgets\AccountWidget::class,
             \Filament\Widgets\FilamentInfoWidget::class,
+            \App\Filament\Hub\Widgets\GradingOverview::class,
+            \App\Filament\Hub\Widgets\PriceOverview::class,
         ],
     ],
 

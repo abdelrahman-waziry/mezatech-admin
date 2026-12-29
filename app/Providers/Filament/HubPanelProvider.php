@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Hub\Pages\Home;
 use App\Http\Controllers\Grading\GradingImageController;
+use App\Http\Controllers\Prices\PriceReceiptController;
 use App\Http\Middleware\AuditFilamentActivity;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -58,6 +59,7 @@ class HubPanelProvider extends PanelProvider
                 Route::get('/cosmetic-grading/photos/{image}/file', GradingImageController::class)
                     ->name('grading.photo')
                     ->withoutMiddleware(AuditFilamentActivity::class);
+                Route::get('/part-prices/{price}/receipt', PriceReceiptController::class)->whereNumber('price')->name('prices.receipt');
             })
             ->authMiddleware([
                 Authenticate::class,
@@ -66,6 +68,7 @@ class HubPanelProvider extends PanelProvider
                 self::linkTo('admin', 'Back to admin', 'heroicon-o-arrow-left')->sort(100),
             ])
             ->navigationGroups([
+                'Part Prices',
                 'Cosmetic Grading',
             ]);
     }

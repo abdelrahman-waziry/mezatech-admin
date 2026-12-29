@@ -63,8 +63,7 @@ class HubPanelTest extends TestCase
         foreach (['/admin', '/admin/products', '/admin/shield/roles', '/hub/cosmetic-grading/photos', '/hub/cosmetic-grading/batches', '/hub/cosmetic-grading/review'] as $url) {
             $this->get($url)->assertForbidden();
         }
-        $this->get('/hub')->assertOk()->assertSee('Nothing to do here yet')
-            ->assertDontSee('Waiting for review')->assertDontSee('Back to admin')->assertDontSee('Cosmetic Grading');
+        $this->get('/hub')->assertOk()->assertDontSee('Waiting for review')->assertDontSee('Back to admin')->assertDontSee('Cosmetic Grading');
     }
 
     public function test_the_hub_needs_a_login(): void

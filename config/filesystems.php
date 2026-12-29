@@ -79,6 +79,14 @@ return [
             'report' => true,
         ],
 
+        // Receipt photos from shop visits. Private: only the Data Hub serves them.
+        'price_receipts' => [
+            'driver' => 'local',
+            'root' => storage_path('app/price-receipts'),
+            'throw' => true,
+            'report' => true,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),
