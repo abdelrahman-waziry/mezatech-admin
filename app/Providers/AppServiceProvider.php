@@ -55,6 +55,9 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($vendor?->id ?? $request->ip());
         });
 
+        // Collecting all labels is heavy, and nobody needs them often.
+        RateLimiter::for('grading-export', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
+
         // Public endpoints used by the desktop station: two requests per phone.
         RateLimiter::for('diagnostics', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
     }

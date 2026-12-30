@@ -66,6 +66,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Export Key
+    |--------------------------------------------------------------------------
+    |
+    | What the training project sends to fetch the reviewed labels. At least 32
+    | random characters. Without it nobody can fetch anything.
+    |
+    */
+
+    'export_key' => env('GRADING_EXPORT_KEY'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Review
     |--------------------------------------------------------------------------
     |

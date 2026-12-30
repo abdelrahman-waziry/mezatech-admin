@@ -112,6 +112,12 @@ Route::middleware('api')->prefix('v1')->group(function () {
     });
 });
 
+// Reviewed labels for the training project (machine-to-machine, a key of its own)
+Route::prefix('v1/grading/export')->middleware(['throttle:grading-export', \App\Http\Middleware\EnsureGradingExportKey::class])->group(function () {
+    Route::get('labels', [\App\Http\Controllers\Grading\GradingExportController::class, 'labels']);
+    Route::get('drawing/{split}', [\App\Http\Controllers\Grading\GradingExportController::class, 'drawing'])->whereIn('split', ['test', 'train', 'val']);
+});
+
 // Vendor B2B API (machine-to-machine, Passport Client Credentials Grant)
 Route::prefix('v1/vendor')->middleware(['vendor.context', 'throttle:vendor-api'])->group(function () {
     Route::get('products', [\App\Http\Controllers\Api\V1\Vendor\ProductController::class, 'index']);
