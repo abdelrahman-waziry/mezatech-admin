@@ -2,32 +2,35 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Resources\AnalyticsRequestResource;
+use App\Filament\Widgets\Concerns\UsesDashboardPeriod;
 use App\Models\AnalyticsRequest;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Illuminate\Support\Facades\DB;
 
 class AnalyticsStatsOverview extends BaseWidget
 {
-    protected static ?int $sort = 1;
+    use UsesDashboardPeriod;
+
+    protected ?string $pollingInterval = null;
+
+    public static function canView(): bool
+    {
+        return AnalyticsRequestResource::canViewAny();
+    }
 
     protected function getStats(): array
     {
-        $totalRequests = AnalyticsRequest::count();
-        $avgDuration = AnalyticsRequest::avg('duration_ms');
-        $errorRate = AnalyticsRequest::where('status', '>=', 400)->count() / max($totalRequests, 1) * 100;
+        $row = AnalyticsRequest::query()->where('created_at', '>=', $this->periodStart())->toBase()
+            ->selectRaw('COUNT(*) as total, AVG(duration_ms) as duration, SUM(CASE WHEN status >= 400 THEN 1 ELSE 0 END) as failed')->first();
+        $rate = $row->total > 0 ? $row->failed / $row->total * 100 : null;
 
         return [
-            Stat::make('Total Requests', number_format($totalRequests))
-                ->description('All time')
-                ->descriptionIcon('heroicon-m-arrow-trending-up')
-                ->color('success'),
-            Stat::make('Avg Response Time', number_format($avgDuration, 2) . 'ms')
-                ->description('Average latency')
-                ->color('info'),
-            Stat::make('Error Rate', number_format($errorRate, 2) . '%')
-                ->description('Requests with 4xx/5xx status')
-                ->color($errorRate > 1 ? 'danger' : 'success'),
+            Stat::make('App requests', number_format($row->total))->description($this->periodLabel()),
+            Stat::make('Average response time', $row->duration === null ? '-' : number_format((float) $row->duration).' ms')->description($this->periodLabel()),
+            Stat::make('Failed requests', $rate === null ? '-' : number_format($rate, 1).'%')
+                ->description(number_format((int) $row->failed).' ended in an error')
+                ->color($rate > 1 ? 'danger' : 'gray'),
         ];
     }
 }

@@ -2,67 +2,56 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Resources\TradeInRequests\TradeInRequestResource;
+use App\Filament\Widgets\Concerns\UsesDashboardPeriod;
 use App\Models\TradeInRequest;
 use Filament\Widgets\ChartWidget;
-use Illuminate\Support\Facades\DB;
 
 class MostTradedVariantsWidget extends ChartWidget
 {
-    protected ?string $heading = 'Most Traded-In Variants';
+    use UsesDashboardPeriod;
 
-    protected ?string $description = 'Top 10 variants by trade-in request count';
+    private const SHOWN = 8;
 
-    protected static ?int $sort = 6;
+    protected ?string $heading = 'Most requested devices';
 
-    protected int|string|array $columnSpan = 'half';
+    protected ?string $pollingInterval = null;
 
-    protected ?string $maxHeight = '350px';
+    protected ?string $maxHeight = '320px';
+
+    public static function canView(): bool
+    {
+        return TradeInRequestResource::canViewAny();
+    }
 
     protected function getData(): array
     {
-        $data = TradeInRequest::query()
-            ->with('variant')
-            ->select('variant_id', DB::raw('COUNT(*) as count'))
-            ->whereNotNull('variant_id')
-            ->groupBy('variant_id')
-            ->orderByDesc('count')
-            ->limit(10)
-            ->get();
-
-        if ($data->isEmpty()) {
-            return [
-                'labels' => ['No data yet'],
-                'datasets' => [
-                    [
-                        'label' => 'Trade-In Requests',
-                        'data' => [0],
-                        'backgroundColor' => ['#e5e7eb'],
-                    ],
-                ],
-            ];
-        }
-
-        $labels = $data->map(fn (TradeInRequest $item): string => $item->variantDisplayName());
-
-        $colors = [
-            '#6366f1', '#8b5cf6', '#a78bfa', '#c084fc',
-            '#e879f9', '#f472b6', '#fb7185', '#f87171',
-            '#fbbf24', '#34d399',
-        ];
+        $devices = TradeInRequest::query()->with('variant:id,name')
+            ->selectRaw('variant_id, device_type, device_name, COUNT(*) as requests')
+            ->where('created_at', '>=', $this->periodStart())
+            ->groupBy('variant_id', 'device_type', 'device_name')
+            ->orderByDesc('requests')->orderBy('variant_id')->orderBy('device_name')
+            ->limit(self::SHOWN)->get();
 
         return [
-            'labels' => $labels->toArray(),
-            'datasets' => [
-                [
-                    'label' => 'Trade-In Requests',
-                    'data' => $data->pluck('count')->toArray(),
-                    'backgroundColor' => array_slice($colors, 0, $data->count()),
-                    'borderColor' => '#ffffff',
-                    'borderWidth' => 1,
-                    'borderRadius' => 6,
-                ],
-            ],
+            'labels' => $devices->map(fn (TradeInRequest $row): string|array => $this->lines($row->variantDisplayName()))->all() ?: ['No requests in this period'],
+            'datasets' => [[
+                'label' => 'Requests',
+                'data' => $devices->pluck('requests')->all() ?: [0],
+                'backgroundColor' => '#257de0',
+                'borderWidth' => 0,
+                'borderRadius' => 4,
+                'maxBarThickness' => 24,
+            ]],
         ];
+    }
+
+    /** The chart cuts off long names, but shows a list as several lines. */
+    private function lines(string $name): string|array
+    {
+        $lines = explode("\n", wordwrap($name, 28, "\n"));
+
+        return count($lines) === 1 ? $name : $lines;
     }
 
     protected function getType(): string
@@ -73,19 +62,9 @@ class MostTradedVariantsWidget extends ChartWidget
     protected function getOptions(): array
     {
         return [
-            'plugins' => [
-                'legend' => [
-                    'display' => false,
-                ],
-            ],
-            'scales' => [
-                'y' => [
-                    'beginAtZero' => true,
-                    'ticks' => [
-                        'stepSize' => 1,
-                    ],
-                ],
-            ],
+            'indexAxis' => 'y',
+            'plugins' => ['legend' => ['display' => false]],
+            'scales' => ['x' => ['beginAtZero' => true, 'ticks' => ['precision' => 0]], 'y' => ['grid' => ['display' => false], 'ticks' => ['autoSkip' => false]]],
         ];
     }
 }

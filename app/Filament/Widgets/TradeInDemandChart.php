@@ -2,19 +2,30 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Resources\AnalyticsEventResource;
+use App\Filament\Widgets\Concerns\UsesDashboardPeriod;
 use App\Models\AnalyticsEvent;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\DB;
 
 class TradeInDemandChart extends ChartWidget
 {
-    protected ?string $heading = 'Trade-In Demand per Model';
-    protected static ?int $sort = 3;
+    use UsesDashboardPeriod;
+
+    protected ?string $heading = 'Trade-ins started in the app, by model';
+
+    protected ?string $pollingInterval = null;
+
+    public static function canView(): bool
+    {
+        return AnalyticsEventResource::canViewAny();
+    }
 
     protected function getData(): array
     {
         $data = AnalyticsEvent::query()
-            ->whereIn('event_name', ['tradein_started', 'quote_viewed'])
+            ->where('event_name', 'tradein_started')
+            ->where('created_at', '>=', $this->periodStart())
             ->select('model', DB::raw('COUNT(*) as count'))
             ->groupBy('model')
             ->orderByDesc('count')
@@ -24,9 +35,9 @@ class TradeInDemandChart extends ChartWidget
         return [
             'datasets' => [
                 [
-                    'label' => 'Demand',
+                    'label' => 'Started',
                     'data' => $data->pluck('count'),
-                    'backgroundColor' => '#36A2EB',
+                    'backgroundColor' => '#257de0',
                 ],
             ],
             'labels' => $data->pluck('model'),

@@ -220,6 +220,10 @@ return [
             \Filament\Widgets\FilamentInfoWidget::class,
             \App\Filament\Hub\Widgets\GradingOverview::class,
             \App\Filament\Hub\Widgets\PriceOverview::class,
+            \App\Filament\Widgets\TradeInAttention::class,
+            \App\Filament\Widgets\TradeInPerformance::class,
+            \App\Filament\Widgets\TradeInTrend::class,
+            \App\Filament\Widgets\RejectedOffers::class,
         ],
     ],
 
