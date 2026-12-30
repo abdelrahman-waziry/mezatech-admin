@@ -15,7 +15,9 @@ class PriceList extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-document-magnifying-glass';
     protected string $view = 'filament.pages.price-list';
-    protected static string|\UnitEnum|null $navigationGroup = 'FixTech Pricing';
+    protected static string|\UnitEnum|null $navigationGroup = 'FixTech';
+
+    protected static ?int $navigationSort = 1;
     protected static ?string $title = 'Price Navigator';
     protected static ?string $navigationLabel = 'Price Navigator';
 

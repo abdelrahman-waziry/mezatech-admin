@@ -18,13 +18,13 @@ class RepairPriceResource extends Resource
 {
     protected static ?string $model = RepairPrice::class;
 
-    protected static string|\UnitEnum|null $navigationGroup = 'FixTech Pricing';
+    protected static string|\UnitEnum|null $navigationGroup = 'FixTech';
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-wrench-screwdriver';
 
     protected static ?string $navigationLabel = 'Repair Prices';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 2;
 
     protected static ?string $recordTitleAttribute = 'model';
 

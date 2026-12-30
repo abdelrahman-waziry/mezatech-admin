@@ -16,7 +16,9 @@ class AnalyticsRequestResource extends Resource
     protected static ?string $model = AnalyticsRequest::class;
 
     protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-server';
-    protected static string | \UnitEnum | null $navigationGroup = 'Analytics';
+    protected static string | \UnitEnum | null $navigationGroup = 'Activity';
+
+    protected static ?int $navigationSort = 2;
 
     public static function form(Schema $schema): Schema
     {

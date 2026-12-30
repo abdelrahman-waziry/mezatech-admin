@@ -20,8 +20,8 @@ class ConditionResource extends Resource
     protected static ?string $model = Condition::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-check';
-    protected static string|UnitEnum|null $navigationGroup = "Pricing Management";
-    protected static ?int $navigationSort = 6;
+    protected static string|UnitEnum|null $navigationGroup = 'Phone Pricing';
+    protected static ?int $navigationSort = 5;
 
     public static function form(Schema $schema): Schema
     {

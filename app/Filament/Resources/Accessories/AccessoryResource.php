@@ -18,13 +18,13 @@ class AccessoryResource extends Resource
 {
     protected static ?string $model = Accessory::class;
 
-    protected static string|\UnitEnum|null $navigationGroup = 'FixTech Pricing';
+    protected static string|\UnitEnum|null $navigationGroup = 'FixTech';
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-shopping-bag';
 
     protected static ?string $navigationLabel = 'Accessories';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 5;
 
     protected static ?string $recordTitleAttribute = 'name';
 

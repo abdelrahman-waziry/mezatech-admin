@@ -20,7 +20,7 @@ class ProductResource extends Resource
     protected static ?string $model = Product::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-device-phone-mobile';
-    protected static string|UnitEnum|null $navigationGroup = "Pricing Management";
+    protected static string|UnitEnum|null $navigationGroup = 'Phone Pricing';
     protected static ?int $navigationSort = 2;
 
 

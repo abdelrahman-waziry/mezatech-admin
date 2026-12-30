@@ -59,19 +59,22 @@ class AdminPanelProvider extends PanelProvider
                 Authenticate::class,
             ])
             ->plugins([
-                \BezhanSalleh\FilamentShield\FilamentShieldPlugin::make(),
+                \BezhanSalleh\FilamentShield\FilamentShieldPlugin::make()
+                    ->navigationGroup('Access')
+                    ->navigationSort(2),
             ])
             ->navigationItems([
                 HubPanelProvider::linkTo('hub', 'Data Hub', 'heroicon-o-circle-stack'),
             ])
+            // Daily work first, then prices, then settings and records.
             ->navigationGroups([
                 'Trade-in',
-                'Pricing Management',
-                'FixTech Pricing',
-                'FixTech Configuration',
-                'Analytics',
-                'Audit Logs',
-                'Filament Shield',
+                'Phone Pricing',
+                'Laptop Pricing',
+                'FixTech',
+                'IMTI Assessments',
+                'Access',
+                'Activity',
             ]);
     }
 }

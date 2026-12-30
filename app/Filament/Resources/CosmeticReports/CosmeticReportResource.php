@@ -11,16 +11,17 @@ use App\Models\CosmeticReport;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 
 class CosmeticReportResource extends Resource
 {
     protected static ?string $model = CosmeticReport::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-photo';
 
     protected static \UnitEnum|string|null $navigationGroup = 'IMTI Assessments';
+
+    protected static ?int $navigationSort = 3;
 
     public static function form(Schema $schema): Schema
     {

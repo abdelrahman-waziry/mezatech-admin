@@ -14,7 +14,6 @@ use App\Models\Vendor;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
 
@@ -22,7 +21,11 @@ class VendorResource extends Resource
 {
     protected static ?string $model = Vendor::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-building-storefront';
+
+    protected static \UnitEnum|string|null $navigationGroup = 'Access';
+
+    protected static ?int $navigationSort = 3;
 
     /**
      * Only super admins may access vendor records.

@@ -15,11 +15,11 @@ class AuditLogs extends Page
 
     protected string $view = 'filament.pages.audit-logs';
 
-    protected static \UnitEnum|string|null $navigationGroup = 'Audit Logs';
+    protected static \UnitEnum|string|null $navigationGroup = 'Activity';
 
     protected static ?string $title = 'Audit Logs & Activity';
 
-    protected static ?int $navigationSort = 100;
+    protected static ?int $navigationSort = 3;
 
     // Filter state (bound via Livewire)
     public string $search = '';

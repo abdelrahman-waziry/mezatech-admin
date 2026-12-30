@@ -16,7 +16,9 @@ class AnalyticsEventResource extends Resource
     protected static ?string $model = AnalyticsEvent::class;
 
     protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-chart-bar';
-    protected static string | \UnitEnum | null $navigationGroup = 'Analytics';
+    protected static string | \UnitEnum | null $navigationGroup = 'Activity';
+
+    protected static ?int $navigationSort = 1;
 
     public static function form(Schema $schema): Schema
     {
