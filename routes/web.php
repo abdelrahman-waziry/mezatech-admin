@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\Vendor\PartController;
 use App\Http\Controllers\Api\V1\Vendor\ProductController;
 use App\Http\Controllers\Api\V1\Vendor\QuestionnaireController;
 use App\Http\Controllers\Api\V1\Vendor\VariantController;
+use App\Http\Controllers\TradeInPhotoController;
 use App\Http\Controllers\Vendor\Auth\RegisteredVendorController;
 use App\Http\Controllers\Vendor\Auth\VendorLoginController;
 use App\Http\Controllers\Vendor\CredentialController;
@@ -33,6 +34,9 @@ Route::get('/admin/cosmetic-grading/{path}', function (Request $request, string 
 
     return redirect('/hub/cosmetic-grading/'.$path.($query === null ? '' : '?'.$query));
 })->where('path', '(photos|review|batches)(/.*)?');
+
+// Checks the staff member's access to the request itself.
+Route::get('/trade-in-photos/{photo}', TradeInPhotoController::class)->name('trade-in-photos.show');
 
 Route::middleware('guest:vendor')->group(function () {
     Route::get('/register-vendor', [RegisteredVendorController::class, 'create'])->name('vendor.register');

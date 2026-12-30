@@ -163,8 +163,13 @@ a[x-apple-data-detectors],
                         <h4 style="Margin:0;font-family:arial, 'helvetica neue', helvetica, sans-serif;mso-line-height-rule:exactly;letter-spacing:0;font-size:16px;font-style:normal;font-weight:bold;line-height:19.2px;color:#333333">1. Prepare Your Device</h4>
                         <ul style="Margin:10px 0 0 0;padding-left:20px;font-family:arial, 'helvetica neue', helvetica, sans-serif;line-height:24px;color:#666666;font-size:14px">
                             <li>Back up your data</li>
+                            @if($tradeInRequest->isLaptop())
+                            <li>Sign out of your accounts, and turn off Find My and any BIOS password</li>
+                            <li>Bring the charger</li>
+                            @else
                             <li>Remove SIM cards</li>
                             <li>Turn off Find My iPhone / device locks</li>
+                            @endif
                             <li>Do not reset the device yet</li>
                         </ul>
                       </td>
@@ -206,7 +211,7 @@ a[x-apple-data-detectors],
                             <li style="margin-bottom:5px">The quoted value is estimated based on the information you provided.</li>
                             <li style="margin-bottom:5px">Final trade-in value is confirmed only after physical inspection of the device.</li>
                             <li style="margin-bottom:5px">If the actual condition differs from what was submitted, the offer may be adjusted.</li>
-                            <li style="margin-bottom:5px">Devices must be fully functional and free of activation locks, passwords, or accounts.</li>
+                            <li style="margin-bottom:5px">Devices must be {{ $tradeInRequest->isLaptop() ? '' : 'fully functional and ' }}free of activation locks, passwords, or accounts.</li>
                             <li style="margin-bottom:5px">Black Mint reserves the right to reject devices that are: reported lost or stolen, counterfeit or modified, damaged beyond repair.</li>
                             <li style="margin-bottom:5px">Customers are responsible for backing up and removing all personal data.</li>
                             <li style="margin-bottom:5px">Any accessories included are evaluated as part of the final offer.</li>

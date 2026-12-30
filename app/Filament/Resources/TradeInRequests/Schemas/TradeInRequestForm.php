@@ -19,10 +19,11 @@ class TradeInRequestForm
                             ->disabled()
                             ->hidden(),
                         \Filament\Forms\Components\Placeholder::make('variant_name')
-                            ->label('Variant Name')
+                            ->label(fn ($record): string => $record?->isLaptop() ? 'Laptop' : 'Variant Name')
                             ->content(fn ($record): string => $record?->variantDisplayName() ?? '-'),
                         \Filament\Forms\Components\TextInput::make('trade_in_quote')
                             ->label('Quote')
+                            ->placeholder('Not priced yet')
                             ->prefix('EGP')
                             ->readOnly()
                             ->disabled(),
@@ -56,6 +57,11 @@ class TradeInRequestForm
                                 'confirmed' => 'Confirmed',
                                 'closed' => 'Closed',
                             ])
+                            ->rule(fn ($record): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($record): void {
+                                if ($problem = $record?->statusProblem($value)) {
+                                    $fail($problem);
+                                }
+                            })
                             ->required(),
                         \Filament\Forms\Components\Textarea::make('admin_comment')
                             ->label('Admin Comment')
@@ -68,6 +74,10 @@ class TradeInRequestForm
                         \Filament\Forms\Components\Placeholder::make('report')
                             ->label('Detailed Report')
                             ->content(function ($record) {
+                                if ($record?->isLaptop()) {
+                                    return view('filament.forms.components.laptop-report', ['request' => $record]);
+                                }
+
                                 return view('filament.forms.components.trade-in-report', [
                                     'report' => self::getReportContent($record)
                                 ]);

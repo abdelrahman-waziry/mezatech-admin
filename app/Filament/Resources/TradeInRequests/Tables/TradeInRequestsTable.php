@@ -2,6 +2,9 @@
 
 namespace App\Filament\Resources\TradeInRequests\Tables;
 
+use App\Enums\Laptop\QuoteState;
+use App\Enums\RequestAttention;
+use App\Filament\Actions\SetLaptopPrice;
 use App\Models\TradeInRequest;
 use Filament\Actions\BulkAction;
 use Filament\Tables\Columns\TextColumn;
@@ -29,12 +32,19 @@ class TradeInRequestsTable
                     ->label('Phone')
                     ->searchable(),
                 TextColumn::make('variant_id')
-                    ->label('Variant Name')
+                    ->label('Device')
                     ->sortable()
-                    ->formatStateUsing(fn (TradeInRequest $record): string => $record->variantDisplayName()),
+                    ->state(fn (TradeInRequest $record): string => $record->variantDisplayName()),
+                TextColumn::make('quote_state')
+                    ->label('Quote type')
+                    ->badge()
+                    ->formatStateUsing(fn (QuoteState $state): string => $state->label())
+                    ->color(fn (QuoteState $state): string => $state->color())
+                    ->placeholder('-'),
                 TextColumn::make('trade_in_quote')
                     ->label('Quote')
                     ->money('EGP')
+                    ->placeholder('Not priced yet')
                     ->sortable(),
                 TextColumn::make('status')
                     ->badge()
@@ -52,6 +62,16 @@ class TradeInRequestsTable
                     ->sortable(),
             ])
             ->filters([
+                \Filament\Tables\Filters\SelectFilter::make('attention')
+                    ->label('Needs attention')
+                    ->options(RequestAttention::options())
+                    ->query(fn ($query, array $data) => RequestAttention::tryFrom((string) ($data['value'] ?? ''))?->apply($query) ?? $query),
+                \Filament\Tables\Filters\SelectFilter::make('device_type')
+                    ->label('Device type')
+                    ->options([TradeInRequest::PHONE => 'Phone', TradeInRequest::LAPTOP => 'Laptop']),
+                \Filament\Tables\Filters\SelectFilter::make('quote_state')
+                    ->label('Quote type')
+                    ->options(QuoteState::options()),
                 \Filament\Tables\Filters\SelectFilter::make('status')
                     ->options([
                         'pending' => 'Pending',
@@ -64,6 +84,7 @@ class TradeInRequestsTable
             ->actions([
                 \Filament\Actions\ActionGroup::make([
                     \Filament\Actions\EditAction::make(),
+                    SetLaptopPrice::make(),
                     \Filament\Actions\Action::make('view_comment')
                         ->label('View Comment')
                         ->icon('heroicon-o-chat-bubble-left-ellipsis')
@@ -97,6 +118,10 @@ class TradeInRequestsTable
                                 fputcsv($csv, ['Customer Info', 'Phone', $record->customer_phone, '']);
                                 fputcsv($csv, ['Customer Info', 'Quote', $record->trade_in_quote, '']);
                                 fputcsv($csv, ['', '', '', '']);
+
+                                foreach (self::laptopRows($record) as $row) {
+                                    fputcsv($csv, $row);
+                                }
 
                                 // Simplified Report
                                 if (!empty($report['simplified_report'])) {
@@ -182,5 +207,30 @@ class TradeInRequestsTable
                         return redirect(request()->header('Referer'));
                     }),
             ]);
+    }
+
+    /** @return list<list<mixed>> */
+    private static function laptopRows(TradeInRequest $record): array
+    {
+        if (! $record->isLaptop()) {
+            return [];
+        }
+        // Excel runs a cell that starts like a formula, and customers type some of these.
+        $text = fn (?string $value): string => preg_match('/^[=+\-@\t\r]/', (string) $value) ? "'".$value : (string) $value;
+        $rows = [['Laptop', 'Device', $text($record->device_name), $record->quote_state?->label()]];
+        foreach ($record->laptop_answers ?? [] as $answer) {
+            $rows[] = ['Answer', $answer['question'], $text($answer['answer']), ''];
+        }
+        foreach ($record->review_reasons ?? [] as $reason) {
+            $rows[] = ['Needs checking', '', $text($reason), ''];
+        }
+        foreach ($record->price_lines ?? [] as $line) {
+            $rows[] = ['Price line', $line['label'], $line['amount'], $line['covers'] === [] ? '' : 'Also covers: '.implode(', ', $line['covers'])];
+        }
+        if ($record->price_note !== null) {
+            $rows[] = ['Priced by staff', $record->pricedBy?->name ?? '-', $text($record->price_note), ''];
+        }
+
+        return $rows;
     }
 }

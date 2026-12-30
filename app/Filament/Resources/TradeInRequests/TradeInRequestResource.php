@@ -9,7 +9,6 @@ use App\Models\TradeInRequest;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
@@ -22,8 +21,22 @@ class TradeInRequestResource extends Resource
     protected static ?string $pluralModelLabel = 'Requests';
     protected static ?string $navigationLabel = 'Trade-in requests';
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-inbox-arrow-down';
     protected static string|UnitEnum|null $navigationGroup = 'Trade-in';
+
+    protected static ?int $navigationSort = 1;
+
+    public static function getNavigationBadge(): ?string
+    {
+        $waiting = TradeInRequest::query()->waitingForPrice()->count();
+
+        return $waiting === 0 ? null : (string) $waiting;
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return 'Laptops waiting for a price';
+    }
 
     public static function getEloquentQuery(): Builder
     {

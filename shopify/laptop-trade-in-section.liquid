@@ -1,0 +1,702 @@
+{% comment %}
+  Laptop trade-in. Place it directly above "Trade In Section" on the same page: it then shows a Phone / Laptop choice
+  and hides the phone section while Laptop is chosen. On a page without the phone section it simply shows the laptop form.
+  It needs no login or key. Brands, answers and prices come from the dashboard. Everything here is named bml-*.
+{% endcomment %}
+<div class="bml" id="bml-root" data-api="{{ section.settings.api_base | escape }}" data-phone="{{ section.settings.contact_phone | escape }}">
+    <div class="bml-switch" id="bml-switch" role="group" hidden></div>
+    <div class="bml-app" id="bml-app" hidden></div>
+    <noscript>Please turn on JavaScript to value your laptop.</noscript>
+</div>
+
+<style>
+    .bml { --bml-green: #00fb00; --bml-ink: #111827; --bml-soft: #6b7280; --bml-line: #d1d5db; color: var(--bml-ink); font-size: 16px; line-height: 1.5; padding: 24px 20px; max-width: 768px; margin: 0 auto; box-sizing: border-box; scroll-margin-top: var(--bml-header, 0px); }
+    .bml *, .bml *::before, .bml *::after { box-sizing: border-box; }
+    .bml [hidden] { display: none !important; }
+    .bml-switch { display: flex; gap: 8px; max-width: 360px; margin: 0 auto 8px; padding: 4px; background: #f3f4f6; border-radius: 0; }
+    .bml-switch button { flex: 1; min-height: 44px; border: 0; border-radius: 0; background: transparent; color: var(--bml-ink); font: inherit; font-weight: 600; cursor: pointer; }
+    .bml-switch button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .15); }
+    .bml-app { margin-top: 24px; }
+    .bml-progress { height: 4px; margin-bottom: 8px; background: #e5e7eb; border-radius: 0; overflow: hidden; }
+    .bml-progress div { display: block !important; height: 100%; background: var(--bml-green); transition: width .3s; }
+    .bml-count { margin: 0 0 24px; color: var(--bml-soft); font-size: 14px; text-align: center; }
+    .bml h2 { margin: 0 0 8px; color: var(--bml-ink); font-size: 26px; line-height: 1.25; font-weight: 700; text-align: center; letter-spacing: normal; }
+    .bml h2:focus { outline: none !important; box-shadow: none !important; }
+    .bml-lead { margin: 0 0 24px; color: var(--bml-soft); text-align: center; }
+    .bml-card { padding: 24px; background: #fff; border: 1px solid #e5e7eb; border-radius: 0; box-shadow: 0 4px 16px rgba(0, 0, 0, .05); }
+    .bml fieldset { min-width: 0; margin: 0 0 24px; padding: 0; border: 0; }
+    .bml legend, .bml-label { display: block; margin: 0 0 10px; padding: 0; color: var(--bml-ink); font-size: 16px; font-weight: 600; }
+    .bml-field { margin: 0 0 20px; }
+    .bml-field .bml-label { margin-bottom: 6px; font-size: 14px; }
+    .bml select, .bml input[type="text"], .bml input[type="email"], .bml input[type="tel"] { display: block; width: 100%; min-height: 48px; margin: 0; padding: 10px 14px; color: var(--bml-ink); background-color: #fff; border: 1px solid var(--bml-line); border-radius: 0; font: inherit; font-size: 16px; box-shadow: none; }
+    .bml-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; }
+    .bml-option { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; margin: 0; padding: 12px 14px; border: 1px solid var(--bml-line); border-radius: 0; cursor: pointer; font-size: 16px; }
+    .bml-option:hover { border-color: var(--bml-ink); }
+    .bml-option input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--bml-ink); }
+    .bml-option:has(input:checked) { border-color: var(--bml-ink); box-shadow: inset 0 0 0 1px var(--bml-ink); background: #f0fff0; }
+    .bml :is(button, select, input, summary):focus-visible, .bml-option:focus-within { outline: 3px solid #2563eb; outline-offset: 2px; }
+    .bml-extra { margin-top: 20px; }
+    .bml details { margin-top: 20px; padding: 12px 14px; background: #f9fafb; border-radius: 0; font-size: 14px; }
+    .bml summary { display: flex; justify-content: space-between; gap: 12px; cursor: pointer; font-weight: 600; list-style: none; }
+    .bml summary::-webkit-details-marker { display: none; }
+    .bml summary::after { content: '+'; font-size: 20px; line-height: 1; }
+    .bml details[open] summary::after { content: '\2212'; }
+    .bml details p { margin: 8px 0 0; }
+    .bml-hint { margin: 6px 0 0; color: var(--bml-soft); font-size: 14px; }
+    .bml-photos { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+    .bml-photo { position: relative; width: 92px; height: 92px; }
+    .bml-photo img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+    .bml-photo button { position: absolute; top: -8px; inset-inline-end: -8px; width: 30px; height: 30px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: var(--bml-ink); color: #fff; font-size: 16px; line-height: 1; cursor: pointer; }
+    .bml-add { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; margin: 0; padding: 10px 18px; border: 1px dashed var(--bml-soft); border-radius: 0; font-weight: 600; cursor: pointer; }
+    .bml-add input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    .bml-add:focus-within { outline: 3px solid #2563eb; outline-offset: 2px; }
+    .bml-error { margin: 16px 0 0; padding: 12px 14px; background: #fef2f2; border-radius: 0; color: #b91c1c; font-size: 15px; }
+    .bml-error:empty { display: none; }
+    .bml-nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 24px; }
+    .bml-btn { min-height: 50px; padding: 12px 28px; border: 1px solid var(--bml-ink); border-radius: 0; background: var(--bml-ink); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    .bml-btn--plain { background: #fff; color: var(--bml-ink); border-color: var(--bml-line); }
+    .bml-btn:disabled { opacity: .55; cursor: wait; }
+    .bml-price { margin: 16px 0; font-size: 44px; font-weight: 800; line-height: 1.1; text-align: center; }
+    .bml-center { text-align: center; }
+    .bml .bml-table { width: 100%; margin: 20px 0; border: 0; border-collapse: collapse; box-shadow: none; font-size: 15px; }
+    .bml :is(th, td) { padding: 10px 0; border: 0; border-bottom: 1px solid #e5e7eb; background: none; color: inherit; font-weight: 400; text-align: start; vertical-align: top; }
+    .bml td:last-child { padding-inline-start: 16px; text-align: end; white-space: nowrap; }
+    .bml tr:last-child :is(th, td) { border-bottom: 0; font-weight: 700; }
+    .bml small { display: block; color: var(--bml-soft); }
+    .bml-warning { padding: 16px; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 0; }
+    @media (max-width: 480px) {
+        .bml { padding: 16px; }
+        .bml-card { padding: 18px; }
+        .bml h2 { font-size: 22px; }
+        .bml-price { font-size: 36px; }
+        .bml-actions { flex-direction: column-reverse; }
+    }
+</style>
+
+<script>
+(function () {
+    'use strict';
+
+    const root = document.getElementById('bml-root');
+    const app = document.getElementById('bml-app');
+    const switcher = document.getElementById('bml-switch');
+    const API = (root.dataset.api || 'https://admin.mezatech.net/api/v1').replace(/\/+$/, '') + '/laptop-trade-in';
+    // The same rule as the phone section.
+    const LANG = new URLSearchParams(location.search).get('lang') === 'ar' || location.href.indexOf('/ar') !== -1 ? 'ar' : 'en';
+    const SAVED = 'bml-request';
+    const MAX_PHOTOS = 3;
+    const PHOTO_SIDE = 1600;
+    const OTHER = '__other__';
+
+    const TEXT = {
+        en: {
+            phone: 'Phone', laptop: 'Laptop', choose_device: 'What do you want to trade in?',
+            loading: 'Loading...', load_error: 'We could not load the laptop form. Check your connection and try again.', retry: 'Try again',
+            step: 'Step {n} of {total}', back: 'Back', next: 'Next', select: 'Select...',
+            device_title: 'Which laptop do you have?', device_lead: 'Choose the brand and model to start.',
+            brand: 'Brand', model: 'Model', model_other: 'My model is not in the list', model_typed: 'Type the model name or product number',
+            device_help: 'Look at the label under the laptop, or open System Information (Windows) or About This Mac (Apple).',
+            brand_missing: 'Brand not in the list? Call us on {phone}.',
+            checks_title: 'A few quick checks', working: 'Does the laptop work?', working_yes: 'Yes, it turns on and works', working_no: 'No, it does not work',
+            working_help: 'Connect the right charger. Check that it turns on, starts fully and can be used normally.',
+            safety: 'Is the battery swollen, very hot or unsafe?', safety_no: 'No', safety_yes: 'Yes',
+            safety_warning: 'Please stop using and charging the laptop, and keep it away from anything that burns. Do not try to remove the battery.',
+            locks: 'Is it locked to an account, a BIOS password or a company?', locks_none: 'No, I can sign out of everything', locks_locked: 'Yes, it is locked',
+            not_sure: 'Not sure', other: 'Not in the list', other_typed: 'Type what you have',
+            several: 'Choose everything that applies.',
+            contact_title: 'Almost there!', contact_lead: 'Enter your details to see the result.',
+            name: 'Full name', email: 'Email address', phone_number: 'Phone number', phone_hint: 'Egyptian mobile number, such as 01012345678.',
+            submit: 'See my offer', sending: 'Sending...',
+            photos_display: 'Photos of the screen', photos_body: 'Photos of the damage (optional)', photos_required: 'Add at least one photo. You can add up to 3.', photos_optional: 'You can add up to 3.',
+            add_photo: 'Add photo', remove_photo: 'Remove photo', preparing: 'Preparing...', photo_alt: 'Photo {n}',
+            err_choose: 'Please choose an answer.', err_typed: 'Please type an answer.', err_brand: 'Please choose the brand.', err_model: 'Please choose or type the model.',
+            err_checks: 'Please answer all three questions.', err_photo: 'Please add a photo of the damaged screen.', err_photo_read: 'This photo could not be opened. Try another one, in JPG or PNG.',
+            err_name: 'Please enter your name.', err_email: 'Please enter a valid email address.', err_phone: 'Please enter a valid Egyptian mobile number.',
+            err_send: 'We could not send your request. Check your connection and try again.', err_invalid: 'Some answers were not accepted. Go back, check them and try again.',
+            err_many: 'Too many requests. Please try again later.', err_expired: 'This offer has expired or was already answered. Start again to get a new one.',
+            result_title: 'Your trade-in offer', result_final: 'Based on your answers. The final price is confirmed after we inspect the laptop.',
+            result_provisional: 'This is a provisional price, because some details were typed in. We will confirm it when we inspect the laptop.',
+            breakdown: 'How we reached this price', base: 'Base value', lowest_price: 'Raised to our lowest price', not_working: 'Laptop that does not work', covers: 'Also covers: {list}', total: 'Total',
+            valid: 'Valid until {date}.', accept: 'Accept offer', reject: 'No, thanks', request_no: 'Request number: {id}',
+            review_title: 'We received your request', review_text: 'A specialist needs to look at the details before we can give you a price. We will contact you within one working day.',
+            safety_title: 'Your safety comes first', safety_text: 'We received your request. A technician will contact you within one working day.',
+            accepted_title: 'Offer accepted!', accepted_text: 'Our team will contact you to arrange receiving the laptop.',
+            rejected_title: 'Thank you', rejected_text: 'You declined the offer. You can value a laptop again at any time.', again: 'Value another laptop',
+            currency: 'EGP',
+        },
+        ar: {
+            phone: 'موبايل', laptop: 'لابتوب', choose_device: 'ما الجهاز الذي تريد استبداله؟',
+            loading: 'جاري التحميل...', load_error: 'تعذر تحميل نموذج اللابتوب. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.', retry: 'حاول مرة أخرى',
+            step: 'الخطوة {n} من {total}', back: 'رجوع', next: 'التالي', select: 'اختر...',
+            device_title: 'ما هو اللابتوب الخاص بك؟', device_lead: 'اختر الماركة والموديل للبدء.',
+            brand: 'الماركة', model: 'الموديل', model_other: 'الموديل غير موجود في القائمة', model_typed: 'اكتب اسم الموديل أو رقم المنتج',
+            device_help: 'انظر إلى الملصق أسفل اللابتوب، أو افتح System Information في ويندوز أو About This Mac في أجهزة أبل.',
+            brand_missing: 'الماركة غير موجودة؟ اتصل بنا على {phone}.',
+            checks_title: 'بعض الأسئلة السريعة', working: 'هل اللابتوب يعمل؟', working_yes: 'نعم، يفتح ويعمل', working_no: 'لا، لا يعمل',
+            working_help: 'وصّل الشاحن المناسب، وتأكد أن اللابتوب يفتح ويكمل التشغيل ويمكن استخدامه بشكل طبيعي.',
+            safety: 'هل البطارية منتفخة أو شديدة السخونة أو غير آمنة؟', safety_no: 'لا', safety_yes: 'نعم',
+            safety_warning: 'من فضلك توقف عن استخدام اللابتوب وشحنه، وأبعده عن أي شيء قابل للاشتعال. لا تحاول إزالة البطارية.',
+            locks: 'هل اللابتوب مقفول بحساب أو كلمة سر BIOS أو تابع لشركة؟', locks_none: 'لا، يمكنني تسجيل الخروج من كل الحسابات', locks_locked: 'نعم، مقفول',
+            not_sure: 'لست متأكدًا', other: 'غير موجود في القائمة', other_typed: 'اكتب المواصفات لديك',
+            several: 'اختر كل ما ينطبق.',
+            contact_title: 'أوشكت على الانتهاء!', contact_lead: 'أدخل بياناتك لمعرفة النتيجة.',
+            name: 'الاسم الكامل', email: 'البريد الإلكتروني', phone_number: 'رقم الهاتف', phone_hint: 'رقم موبايل مصري، مثل 01012345678.',
+            submit: 'اعرف السعر', sending: 'جاري الإرسال...',
+            photos_display: 'صور الشاشة', photos_body: 'صور التلف (اختياري)', photos_required: 'أضف صورة واحدة على الأقل، وبحد أقصى 3 صور.', photos_optional: 'يمكنك إضافة 3 صور بحد أقصى.',
+            add_photo: 'أضف صورة', remove_photo: 'حذف الصورة', preparing: 'جاري التجهيز...', photo_alt: 'صورة {n}',
+            err_choose: 'من فضلك اختر إجابة.', err_typed: 'من فضلك اكتب الإجابة.', err_brand: 'من فضلك اختر الماركة.', err_model: 'من فضلك اختر الموديل أو اكتبه.',
+            err_checks: 'من فضلك أجب عن الأسئلة الثلاثة.', err_photo: 'من فضلك أضف صورة للشاشة المتضررة.', err_photo_read: 'تعذر فتح هذه الصورة. جرّب صورة أخرى بصيغة JPG أو PNG.',
+            err_name: 'من فضلك أدخل اسمك.', err_email: 'من فضلك أدخل بريدًا إلكترونيًا صحيحًا.', err_phone: 'من فضلك أدخل رقم موبايل مصري صحيح.',
+            err_send: 'تعذر إرسال طلبك. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.', err_invalid: 'لم يتم قبول بعض الإجابات. ارجع وراجعها ثم حاول مرة أخرى.',
+            err_many: 'عدد كبير من الطلبات. من فضلك حاول لاحقًا.', err_expired: 'انتهت صلاحية هذا العرض أو تم الرد عليه من قبل. ابدأ من جديد للحصول على عرض آخر.',
+            result_title: 'عرض السعر الخاص بك', result_final: 'بناءً على إجاباتك. يتم تأكيد السعر النهائي بعد فحص اللابتوب.',
+            result_provisional: 'هذا سعر مبدئي لأن بعض المواصفات مكتوبة يدويًا. سنؤكد السعر عند فحص اللابتوب.',
+            breakdown: 'كيف حسبنا السعر', base: 'السعر الأساسي', lowest_price: 'رفع السعر إلى الحد الأدنى لدينا', not_working: 'لابتوب لا يعمل', covers: 'يشمل أيضًا: {list}', total: 'الإجمالي',
+            valid: 'العرض سارٍ حتى {date}.', accept: 'قبول العرض', reject: 'لا، شكرًا', request_no: 'رقم الطلب: {id}',
+            review_title: 'تم استلام طلبك', review_text: 'يحتاج أحد المختصين إلى مراجعة التفاصيل قبل تحديد السعر. سنتواصل معك خلال يوم عمل واحد.',
+            safety_title: 'سلامتك أولًا', safety_text: 'تم استلام طلبك. سيتواصل معك أحد الفنيين خلال يوم عمل واحد.',
+            accepted_title: 'تم قبول العرض!', accepted_text: 'سيتواصل معك فريقنا لترتيب استلام اللابتوب.',
+            rejected_title: 'شكرًا لك', rejected_text: 'لقد رفضت العرض. يمكنك تقييم لابتوب مرة أخرى في أي وقت.', again: 'تقييم لابتوب آخر',
+            currency: 'جنيه',
+        },
+    };
+
+    // title, how to check, and an optional extra detail for the inspector. The choices themselves come from the dashboard.
+    const QUESTIONS = {
+        en: {
+            cpu: ['Which processor does it have?', 'Windows: Settings > System > About. Mac: Apple menu > About This Mac.', 'cpu_model', 'Exact processor model, if you know it'],
+            ram: ['How much memory (RAM) does it have?', 'Windows: Settings > System > About. Mac: Apple menu > About This Mac.'],
+            storage: ['What storage does it have?', 'Windows: Settings > System > Storage, or Task Manager > Performance to see SSD or HDD. Mac: About This Mac > Storage.'],
+            gpu: ['Which graphics card does it have?', 'Windows: Task Manager > Performance > GPU. Mac: About This Mac. If it is a separate NVIDIA or AMD card that is not listed, type the model and memory.', 'gpu_model', 'Exact graphics card, if you know it'],
+            display: ['How is the screen?', 'Look at a fully white and a fully black picture, and check for spots, lines and cracks.', 'screen_size', 'Screen size, such as 14 inches'],
+            battery: ['How is the battery?', 'Mac: System Settings > Battery > Battery Health. Windows: run "powercfg /batteryreport" and divide full charge capacity by design capacity.'],
+            body: ['How is the body?', 'Look at every side in good light, and open and close the lid to check the hinges.', 'body_areas', 'Where is the damage? Such as lid, corners or palm rest'],
+            input: ['Do the keyboard, touchpad and ports work?', 'Press every key, try touchpad clicks and gestures, and plug something into each port.', 'faults', 'Which keys, functions or ports do not work?'],
+            charger: ['Is a charger included?', 'Look at the label on the charger, the connector and the cable.', 'charger', 'Charger type and wattage, such as USB-C 65W'],
+            camera_mic: ['Do the camera and microphone work?', 'Open the privacy cover, then open the camera app and record a short clip.'],
+        },
+        ar: {
+            cpu: ['ما هو المعالج؟', 'ويندوز: Settings ثم System ثم About. ماك: قائمة Apple ثم About This Mac.', 'cpu_model', 'موديل المعالج بالضبط، إن كنت تعرفه'],
+            ram: ['ما حجم الذاكرة (RAM)؟', 'ويندوز: Settings ثم System ثم About. ماك: قائمة Apple ثم About This Mac.'],
+            storage: ['ما هي مساحة التخزين؟', 'ويندوز: Settings ثم System ثم Storage، أو Task Manager ثم Performance لمعرفة النوع SSD أو HDD. ماك: About This Mac ثم Storage.'],
+            gpu: ['ما هو كارت الشاشة؟', 'ويندوز: Task Manager ثم Performance ثم GPU. ماك: About This Mac. إذا كان كارت NVIDIA أو AMD منفصلًا وغير موجود في القائمة، اكتب الموديل وحجم الذاكرة.', 'gpu_model', 'موديل كارت الشاشة بالضبط، إن كنت تعرفه'],
+            display: ['ما حالة الشاشة؟', 'اعرض صورة بيضاء بالكامل ثم سوداء بالكامل، وابحث عن بقع أو خطوط أو كسور.', 'screen_size', 'مقاس الشاشة، مثل 14 بوصة'],
+            battery: ['ما حالة البطارية؟', 'ماك: System Settings ثم Battery ثم Battery Health. ويندوز: شغّل الأمر powercfg /batteryreport واقسم السعة الحالية على السعة الأصلية.'],
+            body: ['ما حالة الهيكل الخارجي؟', 'افحص كل الجوانب في إضاءة جيدة، وافتح الغطاء وأغلقه لفحص المفصلات.', 'body_areas', 'أين التلف؟ مثل الغطاء أو الزوايا أو مسند اليد'],
+            input: ['هل تعمل لوحة المفاتيح ولوحة اللمس والمنافذ؟', 'اضغط كل المفاتيح، وجرّب النقر والحركات على لوحة اللمس، ووصّل جهازًا بكل منفذ.', 'faults', 'ما المفاتيح أو الوظائف أو المنافذ التي لا تعمل؟'],
+            charger: ['هل يوجد شاحن مع اللابتوب؟', 'انظر إلى الملصق على الشاحن، والوصلة، والكابل.', 'charger', 'نوع الشاحن وقدرته، مثل USB-C 65W'],
+            camera_mic: ['هل تعمل الكاميرا والميكروفون؟', 'افتح غطاء الخصوصية، ثم افتح تطبيق الكاميرا وسجّل مقطعًا قصيرًا.'],
+        },
+    };
+
+    // Short names for the price lines: "Both working" alone does not say what works.
+    const PARTS = {
+        en: { display: 'Screen', battery: 'Battery', body: 'Body', input: 'Keyboard, touchpad and ports', charger: 'Charger', camera_mic: 'Camera and microphone' },
+        ar: { display: 'الشاشة', battery: 'البطارية', body: 'الهيكل', input: 'لوحة المفاتيح واللمس والمنافذ', charger: 'الشاحن', camera_mic: 'الكاميرا والميكروفون' },
+    };
+
+    const t = (key, values = {}) => Object.entries(values).reduce((text, [name, value]) => text.replace('{' + name + '}', value), TEXT[LANG][key] ?? TEXT.en[key]);
+    const labelOf = (option) => (LANG === 'ar' && option.labelAr) || option.label;
+    const money = (amount) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(amount);
+    const price = (amount) => LANG === 'ar' ? `${money(amount)} ${t('currency')}` : `${t('currency')} ${money(amount)}`;
+
+    /** Text is always added as text, never as HTML. */
+    function el(tag, attributes = {}, ...children) {
+        const node = document.createElement(tag);
+        for (const [name, value] of Object.entries(attributes)) {
+            if (value === undefined || value === null || value === false) continue;
+            if (name.startsWith('on')) node.addEventListener(name.slice(2), value);
+            else if (name in node && typeof value !== 'string') node[name] = value;
+            else node.setAttribute(name, value);
+        }
+        node.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
+        return node;
+    }
+
+    let options = null;
+    let state;
+    const fresh = () => ({ step: 0, brand: '', model: '', typedModel: '', checks: {}, answers: {}, details: {}, photos: { display: [], body: [] }, customer: { name: '', email: '', phoneNumber: '' } });
+
+    const question = (key) => options.questions.find((item) => item.key === key);
+    const brand = () => options.brands.find((item) => String(item.id) === state.brand);
+    const choices = (item) => item.options.filter((option) => option.brandIds === null || option.brandIds.map(String).includes(state.brand));
+    const asksEverything = () => state.checks.working === '1' && state.checks.battery_safety === 'safe' && state.checks.locks === 'none';
+    const steps = () => ['device', 'checks', ...(asksEverything() ? options.questions.map((item) => item.key) : []), 'contact'];
+    const damaged = (key) => (state.answers[key] || []).some((answer) => answer !== question(key).goodAnswer && answer !== 'not_sure');
+
+    // ---------- Screens ----------
+
+    function show(...nodes) {
+        app.replaceChildren(...nodes.flat().filter(Boolean));
+    }
+
+    function focusTitle() {
+        const title = app.querySelector('h2');
+        if (!title) return;
+        title.tabIndex = -1;
+        title.focus({ preventScroll: true });
+        // The shop's header stays on screen and would cover the top of each step.
+        root.style.setProperty('--bml-header', headerHeight() + 'px');
+        root.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    }
+
+    function headerHeight() {
+        const headers = [...document.querySelectorAll('.shopify-section-group-header-group, .shopify-section-header-sticky, sticky-header, header')];
+        return Math.max(0, ...headers.filter((node) => ['sticky', 'fixed'].includes(getComputedStyle(node).position)).map((node) => (parseFloat(getComputedStyle(node).top) || 0) + node.offsetHeight));
+    }
+
+    function render(focus = true) {
+        const list = steps();
+        const name = list[state.step];
+        const error = el('div', { class: 'bml-error', role: 'alert' });
+        const screen = { device: deviceStep, checks: checksStep, contact: contactStep }[name] || (() => questionStep(name));
+        const last = name === 'contact';
+        const next = el('button', { type: 'submit', class: 'bml-btn' }, last ? t('submit') : t('next'));
+        const back = el('button', { type: 'button', class: 'bml-btn bml-btn--plain', onclick: () => { state.step--; render(); } }, t('back'));
+        const form = el('form', {
+            novalidate: '',
+            onsubmit: (event) => {
+                event.preventDefault();
+                const problem = check(name);
+                error.textContent = problem || '';
+                if (problem) return;
+                if (last) { submit(next, back, error); return; }
+                if (name === 'device') track('tradein_started');
+                state.step++;
+                render();
+            },
+        }, screen(), error, el('div', { class: 'bml-nav' }, state.step > 0 ? back : el('span'), next));
+        show(
+            el('div', { class: 'bml-progress', 'aria-hidden': 'true' }, el('div', { style: `width:${Math.round((state.step / list.length) * 100)}%` })),
+            // The number of steps is only known once the checks are answered.
+            state.step > 1 ? el('p', { class: 'bml-count' }, t('step', { n: state.step + 1, total: list.length })) : null,
+            form,
+        );
+        if (focus) focusTitle();
+    }
+
+    const heading = (title, lead) => [el('h2', {}, title), lead ? el('p', { class: 'bml-lead' }, lead) : null];
+    const help = (text) => el('details', {}, el('summary', {}, LANG === 'ar' ? 'كيف أتأكد؟' : 'How do I check?'), el('p', {}, text));
+
+    function field(label, id, input, hint) {
+        input.id = 'bml-' + id;
+        if (hint) input.setAttribute('aria-describedby', 'bml-' + id + '-hint');
+        return el('div', { class: 'bml-field' }, el('label', { class: 'bml-label', for: 'bml-' + id }, label), input, hint ? el('p', { class: 'bml-hint', id: 'bml-' + id + '-hint' }, hint) : null);
+    }
+
+    const textInput = (value, onchange, attributes = {}) => el('input', { type: 'text', maxlength: '250', autocomplete: 'off', dir: 'auto', ...attributes, value: value || '', oninput: (event) => onchange(event.target.value) });
+
+    function select(value, groups, onchange) {
+        const node = el('select', { onchange: (event) => onchange(event.target.value) }, el('option', { value: '' }, t('select')));
+        groups.forEach(([group, items]) => {
+            const nodes = items.map(([key, label]) => el('option', { value: key }, label));
+            node.append(...(group ? [el('optgroup', { label: group }, nodes)] : nodes));
+        });
+        node.value = value || '';
+        return node;
+    }
+
+    function radios(name, legend, items, value, onchange) {
+        return el('fieldset', {}, el('legend', {}, legend), el('div', { class: 'bml-options' }, items.map(([key, label]) => el('label', { class: 'bml-option' },
+            el('input', { type: 'radio', name: 'bml-' + name, value: key, checked: value === key, onchange: () => onchange(key) }), el('span', {}, label)))));
+    }
+
+    function deviceStep() {
+        const models = brand()?.models || [];
+        const typing = state.brand !== '' && (models.length === 0 || state.model === OTHER);
+        const pickBrand = (value) => {
+            state.brand = value;
+            state.model = '';
+            // Some answers belong to one brand only.
+            state.answers = {};
+            render(false);
+            app.querySelector('#bml-brand').focus();
+        };
+        return [
+            ...heading(t('device_title'), t('device_lead')),
+            el('div', { class: 'bml-card' },
+                field(t('brand'), 'brand', select(state.brand, [[null, options.brands.map((item) => [String(item.id), item.name])]], pickBrand), root.dataset.phone ? t('brand_missing', { phone: '\u2066' + root.dataset.phone + '\u2069' }) : null),
+                models.length > 0 ? field(t('model'), 'model', select(state.model, [[null, [...models.map((item) => [String(item.id), item.name]), [OTHER, t('model_other')]]]], (value) => {
+                    state.model = value;
+                    render(false);
+                    app.querySelector(value === OTHER ? '#bml-typed-model' : '#bml-model').focus();
+                })) : null,
+                typing ? field(t('model_typed'), 'typed-model', textInput(state.typedModel, (value) => { state.typedModel = value; })) : null,
+                help(t('device_help'))),
+        ];
+    }
+
+    function checksStep() {
+        const warning = el('p', { class: 'bml-warning', role: 'alert', hidden: state.checks.battery_safety !== 'unsafe' }, t('safety_warning'));
+        const set = (key) => (value) => { state.checks[key] = value; warning.hidden = state.checks.battery_safety !== 'unsafe'; };
+        return [
+            ...heading(t('checks_title')),
+            el('div', { class: 'bml-card' },
+                radios('working', t('working'), [['1', t('working_yes')], ['0', t('working_no')]], state.checks.working, set('working')),
+                radios('safety', t('safety'), [['safe', t('safety_no')], ['unsafe', t('safety_yes')]], state.checks.battery_safety, set('battery_safety')),
+                warning,
+                radios('locks', t('locks'), [['none', t('locks_none')], ['locked', t('locks_locked')], ['not_sure', t('not_sure')]], state.checks.locks, set('locks')),
+                help(t('working_help'))),
+        ];
+    }
+
+    function questionStep(key) {
+        const item = question(key);
+        const [title, howTo, detail, detailLabel] = QUESTIONS[LANG][key] || [item.label];
+        const list = choices(item);
+        const extra = el('div', { class: 'bml-extra' });
+        // A part can be missing from the list; a condition cannot.
+        const canType = item.goodAnswer === null;
+        const last = [...(canType ? [[OTHER, t('other')]] : []), ['not_sure', t('not_sure')]];
+
+        const drawExtra = () => {
+            const answer = state.answers[key];
+            const typed = typeof answer === 'object' && !Array.isArray(answer) && answer !== null;
+            const showDetail = detail && !typed && answer !== undefined && (!item.allowsSeveral || key === 'display' || damaged(key));
+            extra.replaceChildren(...[
+                typed ? field(t('other_typed'), 'typed', textInput(answer.typed, (value) => { answer.typed = value; })) : null,
+                showDetail && answer !== 'not_sure' ? field(detailLabel, 'detail', textInput(state.details[detail], (value) => { state.details[detail] = value; })) : null,
+                (key === 'display' || key === 'body') && damaged(key) ? photoField(key) : null,
+            ].filter(Boolean));
+        };
+        const setOne = (value) => { state.answers[key] = value === OTHER ? { typed: '' } : value || undefined; drawExtra(); };
+
+        let input;
+        if (item.allowsSeveral) {
+            const alone = [item.goodAnswer, 'not_sure'];
+            const boxes = [...list.map((option) => [option.key, labelOf(option)]), ...last].map(([value, label]) => el('label', { class: 'bml-option' },
+                el('input', {
+                    type: 'checkbox', value, checked: (state.answers[key] || []).includes(value),
+                    onchange: (event) => {
+                        let chosen = state.answers[key] || [];
+                        if (!event.target.checked) chosen = chosen.filter((other) => other !== value);
+                        else if (alone.includes(value)) chosen = [value];
+                        else chosen = [...chosen.filter((other) => !alone.includes(other)), value];
+                        state.answers[key] = chosen;
+                        input.querySelectorAll('input').forEach((box) => { box.checked = chosen.includes(box.value); });
+                        drawExtra();
+                    },
+                }), el('span', {}, label)));
+            input = el('fieldset', { 'aria-label': title }, el('p', { class: 'bml-hint', style: 'margin:0 0 12px' }, t('several')), el('div', { class: 'bml-options' }, boxes));
+        } else {
+            const answer = state.answers[key];
+            const current = typeof answer === 'object' ? OTHER : answer;
+            if (list.length > 8) {
+                const groups = new Map();
+                list.forEach((option) => groups.set(option.group, [...(groups.get(option.group) || []), [option.key, labelOf(option)]]));
+                input = select(current, [...groups, [null, last]], setOne);
+                input.setAttribute('aria-label', title);
+            } else {
+                input = radios(key, '', [...list.map((option) => [option.key, labelOf(option)]), ...last], current, setOne);
+                input.querySelector('legend').remove();
+                input.setAttribute('aria-label', title);
+            }
+        }
+        drawExtra();
+        return [...heading(title), el('div', { class: 'bml-card' }, input, extra, howTo ? help(howTo) : null)];
+    }
+
+    function photoField(kind) {
+        const box = el('div', { class: 'bml-field' });
+        const status = el('div', { class: 'bml-error', role: 'alert' });
+        const draw = (busy = false) => {
+            const list = state.photos[kind];
+            const input = el('input', {
+                type: 'file', accept: 'image/*', multiple: true, disabled: busy, 'aria-label': `${t('add_photo')}: ${t('photos_' + kind)}`,
+                onchange: async (event) => {
+                    const files = [...event.target.files].slice(0, MAX_PHOTOS - list.length);
+                    status.textContent = '';
+                    draw(true);
+                    for (const file of files) {
+                        try {
+                            const blob = await shrink(file);
+                            list.push({ blob, url: URL.createObjectURL(blob) });
+                        } catch (error) {
+                            status.textContent = t('err_photo_read');
+                        }
+                    }
+                    draw();
+                },
+            });
+            box.replaceChildren(
+                el('span', { class: 'bml-label' }, t('photos_' + kind)),
+                el('p', { class: 'bml-hint' }, t(kind === 'display' ? 'photos_required' : 'photos_optional')),
+                el('div', { class: 'bml-photos' }, list.map((photo, index) => el('div', { class: 'bml-photo' },
+                    el('img', { src: photo.url, alt: t('photo_alt', { n: index + 1 }) }),
+                    el('button', { type: 'button', 'aria-label': `${t('remove_photo')} ${index + 1}`, onclick: () => { URL.revokeObjectURL(photo.url); list.splice(index, 1); draw(); } }, '×')))),
+                ...(list.length < MAX_PHOTOS ? [el('label', { class: 'bml-add', style: 'margin-top:12px' }, busy ? t('preparing') : t('add_photo'), input)] : []),
+                status,
+            );
+        };
+        draw();
+        return box;
+    }
+
+    /** Phone photos are often over 5 MB. A smaller copy sends quickly on mobile data and leaves the location out. */
+    async function shrink(file) {
+        const url = URL.createObjectURL(file);
+        try {
+            const image = new Image();
+            image.src = url;
+            await image.decode();
+            const scale = Math.min(1, PHOTO_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+            const canvas = el('canvas', { width: Math.max(1, Math.round(image.naturalWidth * scale)), height: Math.max(1, Math.round(image.naturalHeight * scale)) });
+            const context = canvas.getContext('2d');
+            context.fillStyle = '#fff';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+            if (!blob) throw new Error('The photo could not be made smaller.');
+            return blob;
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
+
+    function contactStep() {
+        const input = (key, attributes) => textInput(state.customer[key], (value) => { state.customer[key] = value; }, attributes);
+        return [
+            ...heading(t('contact_title'), t('contact_lead')),
+            el('div', { class: 'bml-card' },
+                field(t('name'), 'name', input('name', { autocomplete: 'name' })),
+                field(t('email'), 'email', input('email', { type: 'email', autocomplete: 'email', dir: 'ltr', placeholder: 'you@example.com' })),
+                field(t('phone_number'), 'phone', input('phoneNumber', { type: 'tel', autocomplete: 'tel-national', dir: 'ltr', maxlength: '20', placeholder: '01xxxxxxxxx' }), t('phone_hint'))),
+        ];
+    }
+
+    /** Arabic keyboards type Arabic digits. */
+    const phoneDigits = () => state.customer.phoneNumber.replace(/[٠-٩]/g, (digit) => '٠١٢٣٤٥٦٧٨٩'.indexOf(digit)).replace(/[\s-]/g, '').replace(/^(\+|00)20/, '0');
+
+    /** What is missing on this step, or null. */
+    function check(name) {
+        if (name === 'device') {
+            if (!state.brand) return t('err_brand');
+            const picked = state.model !== '' && state.model !== OTHER;
+            return picked || ((state.model === OTHER || brand().models.length === 0) && state.typedModel.trim()) ? null : t('err_model');
+        }
+        if (name === 'checks') return ['working', 'battery_safety', 'locks'].every((key) => state.checks[key] !== undefined) ? null : t('err_checks');
+        if (name === 'contact') {
+            if (!state.customer.name.trim()) return t('err_name');
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.customer.email.trim())) return t('err_email');
+            return /^01[0125]\d{8}$/.test(phoneDigits()) ? null : t('err_phone');
+        }
+        const answer = state.answers[name];
+        if (answer === undefined || answer.length === 0) return t('err_choose');
+        if (typeof answer === 'object' && !Array.isArray(answer) && !answer.typed.trim()) return t('err_typed');
+        return name === 'display' && damaged('display') && state.photos.display.length === 0 ? t('err_photo') : null;
+    }
+
+    // ---------- Server ----------
+
+    function body() {
+        const form = new FormData();
+        const add = (name, value) => { if (value !== undefined && value !== null && value !== '') form.append(name, value); };
+        add('customer[name]', state.customer.name.trim());
+        add('customer[email]', state.customer.email.trim());
+        add('customer[phoneNumber]', phoneDigits());
+        add('answers[brand_id]', state.brand);
+        if (state.model && state.model !== OTHER) add('answers[laptop_model_id]', state.model);
+        else add('answers[typed_model]', state.typedModel.trim());
+        Object.entries(state.checks).forEach(([key, value]) => add(`answers[${key}]`, value));
+        if (asksEverything()) {
+            options.questions.forEach(({ key, allowsSeveral }) => {
+                const answer = state.answers[key];
+                if (allowsSeveral) answer.forEach((value) => form.append(`answers[${key}][]`, value));
+                else if (typeof answer === 'object') add(`answers[${key}][typed]`, answer.typed.trim());
+                else add(`answers[${key}]`, answer);
+                const detail = QUESTIONS.en[key]?.[2];
+                // Skip what belongs to an answer that was changed afterwards.
+                if (detail && !(allowsSeveral && key !== 'display' && !damaged(key))) add(`details[${detail}]`, (state.details[detail] || '').trim());
+            });
+            ['display', 'body'].filter(damaged).forEach((kind) => state.photos[kind].forEach((photo, index) => form.append(`photos[${kind}][]`, photo.blob, `${kind}-${index + 1}.jpg`)));
+        }
+        return form;
+    }
+
+    async function request(path, init = {}, seconds = 30) {
+        const abort = new AbortController();
+        const timer = setTimeout(() => abort.abort(), seconds * 1000);
+        try {
+            const response = await fetch(API + path, { ...init, headers: { Accept: 'application/json', ...init.headers }, signal: abort.signal });
+            if (!response.ok) throw Object.assign(new Error('Request failed'), { status: response.status });
+            return (await response.json()).data;
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    const sendError = (error) => t({ 422: 'err_invalid', 429: 'err_many', 409: 'err_expired', 404: 'err_expired' }[error.status] || 'err_send');
+
+    async function submit(button, back, error) {
+        button.disabled = back.disabled = true;
+        button.textContent = t('sending');
+        try {
+            const result = await request('/requests', { method: 'POST', body: body() }, 120);
+            save(result);
+            track('tradein_completed', { quoted_price: result.price });
+            Object.values(state.photos).flat().forEach((photo) => URL.revokeObjectURL(photo.url));
+            showResult(result);
+        } catch (problem) {
+            error.textContent = sendError(problem);
+            button.disabled = back.disabled = false;
+            button.textContent = t('submit');
+        }
+    }
+
+    // The offer can only be answered with its token, so it must survive a page refresh.
+    function save(result) {
+        try { result ? sessionStorage.setItem(SAVED, JSON.stringify(result)) : sessionStorage.removeItem(SAVED); } catch (error) { /* private browsing */ }
+    }
+
+    function saved() {
+        try { return JSON.parse(sessionStorage.getItem(SAVED)); } catch (error) { return null; }
+    }
+
+    function restart() {
+        save(null);
+        state = fresh();
+        render();
+    }
+
+    // ---------- Result ----------
+
+    function message(title, text, ...more) {
+        show(...heading(title), el('div', { class: 'bml-card bml-center' }, text ? el('p', { style: 'margin-top:0' }, text) : null, ...more,
+            el('button', { type: 'button', class: 'bml-btn bml-btn--plain', style: 'margin-top:16px', onclick: restart }, t('again'))));
+        focusTitle();
+    }
+
+    function showResult(result) {
+        const number = el('p', { class: 'bml-hint' }, t('request_no', { id: result.id }));
+        if (result.state === 'safety_review') return message(t('safety_title'), t('safety_text'), el('p', { class: 'bml-warning' }, t('safety_warning')), number);
+        if (result.price === null) return message(t('review_title'), t('review_text'), number);
+        if (result.status === 'accepted') return message(t('accepted_title'), t('accepted_text'), el('p', { class: 'bml-price' }, price(result.price)), number);
+        if (result.status === 'rejected') return message(t('rejected_title'), t('rejected_text'));
+
+        const error = el('div', { class: 'bml-error', role: 'alert' });
+        const answer = (decision) => async () => {
+            buttons.forEach((button) => { button.disabled = true; });
+            error.textContent = '';
+            try {
+                const updated = await request(`/requests/${result.id}/decision`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: result.token, decision }),
+                });
+                const current = { ...result, ...updated };
+                save(current);
+                showResult(current);
+            } catch (problem) {
+                if (problem.status === 409 || problem.status === 404) { save(null); message(t('rejected_title'), t('err_expired')); return; }
+                error.textContent = sendError(problem);
+                buttons.forEach((button) => { button.disabled = false; });
+            }
+        };
+        const buttons = [
+            el('button', { type: 'button', class: 'bml-btn bml-btn--plain', onclick: answer('rejected') }, t('reject')),
+            el('button', { type: 'button', class: 'bml-btn', onclick: answer('accepted') }, t('accept')),
+        ];
+        const date = new Date(result.expiresAt).toLocaleDateString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+        show(
+            ...heading(t('result_title')),
+            el('div', { class: 'bml-card' },
+                el('p', { class: 'bml-price' }, price(result.price)),
+                el('p', { class: 'bml-center' }, t(result.state === 'provisional' ? 'result_provisional' : 'result_final')),
+                result.lines ? breakdown(result) : null,
+                el('p', { class: 'bml-hint bml-center' }, `${t('valid', { date })} ${t('request_no', { id: result.id })}`),
+                error,
+                el('div', { class: 'bml-nav bml-actions', style: 'justify-content:center' }, buttons)),
+        );
+        focusTitle();
+    }
+
+    function breakdown(result) {
+        const all = options.questions.flatMap((item) => item.options.map((option) => ({ ...option, component: item.key })));
+        const name = (line) => {
+            if (line.component === 'base') return `${t('base')}: ${line.label}`;
+            if (line.component === 'lowest_price' || line.component === 'not_working') return t(line.component);
+            const option = all.find((item) => item.component === line.component && item.key === line.key);
+            const part = PARTS[LANG][line.component];
+            return (part ? part + ': ' : '') + (option ? labelOf(option) : line.label);
+        };
+        const covered = (line) => line.covers.map((label) => labelOf(all.find((item) => item.component === line.component && item.label === label) || all.find((item) => item.label === label) || { label })).join(LANG === 'ar' ? '، ' : ', ');
+        const signed = (line) => line.component === 'base' || line.component === 'not_working' || line.amount === 0 ? money(line.amount) : (line.amount > 0 ? '+' : '-') + money(Math.abs(line.amount));
+        const row = (label, amount, note) => el('tr', {}, el('th', { scope: 'row' }, el('span', { dir: 'auto' }, label), note ? el('small', {}, note) : null), el('td', {}, el('span', { dir: 'ltr' }, amount)));
+        return el('details', {}, el('summary', {}, t('breakdown')), el('table', { class: 'bml-table' }, el('tbody', {},
+            result.lines.map((line) => row(name(line), signed(line), line.covers.length ? t('covers', { list: covered(line) }) : null)),
+            row(t('total'), price(result.price)))));
+    }
+
+    // ---------- Start ----------
+
+    /** The shop's own statistics, when that script is on the page. */
+    function track(event, more = {}) {
+        try {
+            if (typeof MezaTech === 'undefined') return;
+            const model = brand().models.find((item) => String(item.id) === state.model)?.name || state.typedModel;
+            MezaTech.trackEvent(event, { context: { device: 'laptop', brand: brand().name, model, ...more } });
+        } catch (error) { /* statistics must never stop the customer */ }
+    }
+
+    async function load() {
+        show(el('p', { class: 'bml-lead', role: 'status' }, t('loading')));
+        try {
+            options = await request('/options');
+        } catch (error) {
+            show(el('p', { class: 'bml-error', role: 'alert' }, t('load_error')), el('div', { class: 'bml-center', style: 'margin-top:16px' }, el('button', { type: 'button', class: 'bml-btn', onclick: load }, t('retry'))));
+            return;
+        }
+        state = fresh();
+        const previous = saved();
+        previous ? showResult(previous) : render(false);
+    }
+
+    function start() {
+        root.dir = LANG === 'ar' ? 'rtl' : 'ltr';
+        root.lang = LANG;
+        const phoneForm = document.getElementById('wizardForm');
+        const phoneSection = phoneForm && !root.closest('.shopify-section')?.contains(phoneForm) ? phoneForm.closest('.shopify-section') : null;
+        const choose = (device) => {
+            const laptop = device === 'laptop';
+            if (phoneSection) phoneSection.style.display = laptop ? 'none' : '';
+            app.hidden = !laptop;
+            [...switcher.children].forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.device === device)));
+            if (laptop && options === null) load();
+        };
+        if (!phoneSection) { choose('laptop'); return; }
+        switcher.setAttribute('aria-label', t('choose_device'));
+        switcher.append(...['phone', 'laptop'].map((device) => el('button', { type: 'button', 'data-device': device, onclick: () => choose(device) }, t(device))));
+        switcher.hidden = false;
+        choose(new URLSearchParams(location.search).get('device') === 'laptop' || saved() ? 'laptop' : 'phone');
+    }
+
+    // The phone section can come later on the page.
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+})();
+</script>
+
+{% schema %}
+{
+    "name": "Laptop Trade In",
+    "tag": "section",
+    "class": "section",
+    "settings": [
+        {
+            "type": "text",
+            "id": "api_base",
+            "label": "Dashboard API address",
+            "default": "https://admin.mezatech.net/api/v1"
+        },
+        {
+            "type": "text",
+            "id": "contact_phone",
+            "label": "Phone number for brands not in the list",
+            "default": "+201009925253"
+        }
+    ],
+    "presets": [
+        {
+            "name": "Laptop Trade In"
+        }
+    ]
+}
+{% endschema %}

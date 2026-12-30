@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TradeInRequests\Pages;
 
+use App\Filament\Actions\SetLaptopPrice;
 use App\Filament\Resources\TradeInRequests\TradeInRequestResource;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
@@ -36,6 +37,7 @@ class EditTradeInRequest extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            SetLaptopPrice::make()->after(fn () => $this->refreshFormData(['trade_in_quote', 'status'])),
             DeleteAction::make(),
         ];
     }

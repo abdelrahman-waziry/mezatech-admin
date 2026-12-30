@@ -87,6 +87,14 @@ return [
             'report' => true,
         ],
 
+        // Photos of damage from laptop customers. Private: only staff who may see the request can open them.
+        'trade_in_photos' => [
+            'driver' => 'local',
+            'root' => storage_path('app/trade-in-photos'),
+            'throw' => true,
+            'report' => true,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

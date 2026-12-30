@@ -84,6 +84,14 @@ Route::middleware('api')->prefix('v1')->group(function () {
     });
 
 
+    // Laptop trade-in (Public: customers have no account; the token in decide opens only their own request)
+    Route::prefix('laptop-trade-in')->controller(\App\Http\Controllers\LaptopTradeInController::class)->group(function () {
+        Route::get('options', 'options')->middleware('throttle:laptop-read');
+        Route::post('estimate', 'estimate')->middleware('throttle:laptop-read');
+        Route::post('requests', 'store')->middleware('throttle:laptop-submit');
+        Route::post('requests/{id}/decision', 'decide')->whereNumber('id')->middleware('throttle:laptop-read');
+    });
+
     // Trade-in Request Routes (Protected)
     Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('trade-in-requests', \App\Http\Controllers\TradeInRequestController::class);

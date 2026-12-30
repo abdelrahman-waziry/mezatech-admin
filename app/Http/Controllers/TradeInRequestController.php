@@ -9,6 +9,7 @@ use App\Services\TradeInQuoteService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class TradeInRequestController extends Controller
 {
@@ -135,6 +136,14 @@ class TradeInRequestController extends Controller
             'customerAnswers' => 'sometimes|array',
         ]);
 
+        if ($problem = $tradeInRequest->statusProblem($validated['status'] ?? null)) {
+            throw ValidationException::withMessages(['status' => $problem]);
+        }
+        // A laptop is priced by the server or by staff in the admin, never by an API client.
+        if ($tradeInRequest->isLaptop()) {
+            unset($validated['tradeInQuote'], $validated['variantId'], $validated['productId']);
+        }
+
         $updateData = [];
         if (isset($validated['variantId'])) $updateData['variant_id'] = $validated['variantId'];
         if (isset($validated['productId'])) $updateData['product_id'] = $validated['productId'];
@@ -177,7 +186,11 @@ class TradeInRequestController extends Controller
             'id' => $request->id,
             'productId' => $request->product_id,
             'variantId' => $request->variant_id,
-            'tradeInQuote' => (float) $request->trade_in_quote,
+            'deviceType' => $request->device_type,
+            'deviceName' => $request->isLaptop() ? $request->device_name : null,
+            'quoteState' => $request->quote_state?->value,
+            // Null while a laptop waits for a person to price it.
+            'tradeInQuote' => $request->trade_in_quote === null ? null : (float) $request->trade_in_quote,
             'customerName' => $request->customer_name,
             'customerEmail' => $request->customer_email,
             'customerPhone' => $request->customer_phone,

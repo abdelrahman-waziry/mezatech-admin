@@ -88,6 +88,8 @@ class DeleteCatalogueRecord
             Brand::class => self::firstInUse([
                 'product' => DB::table('products')->where('brand_id', $id),
                 'device' => DB::table('devices')->where('brand_id', $id),
+                'laptop model' => DB::table('laptop_models')->where('brand_id', $id),
+                'laptop price' => DB::table('laptop_price_rules')->where('brand_id', $id),
             ]),
             Tag::class => self::firstInUse(['product' => DB::table('product_tag')->where('tag_id', $id)]),
             Condition::class => self::firstInUse(['device' => DB::table('devices')->where('condition_id', $id)]),

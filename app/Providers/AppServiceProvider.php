@@ -58,6 +58,15 @@ class AppServiceProvider extends ServiceProvider
         // Collecting all labels is heavy, and nobody needs them often.
         RateLimiter::for('grading-export', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
 
+        // Public laptop trade-in. Mobile networks share addresses, so each limit leaves room for several customers.
+        RateLimiter::for('laptop-read', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
+        // Submitting can send an email to any address typed in, so each address is limited too.
+        RateLimiter::for('laptop-submit', fn (Request $request) => [
+            Limit::perMinute(10)->by('ip:'.$request->ip()),
+            Limit::perHour(60)->by('ip-hour:'.$request->ip()),
+            Limit::perDay(5)->by('email:'.mb_strtolower(is_string($email = $request->input('customer.email')) ? trim($email) : '')),
+        ]);
+
         // Public endpoints used by the desktop station: two requests per phone.
         RateLimiter::for('diagnostics', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
     }
